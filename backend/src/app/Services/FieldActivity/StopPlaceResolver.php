@@ -57,8 +57,8 @@ class StopPlaceResolver
     public function resolve(float $lat, float $lng, ?Company $company = null, ?User $user = null): array
     {
         // Cached per ~11 m cell: people stop at the same places every day.
-        // v2: landmarks are looked for within 1 km (was 500 m).
-        $key = sprintf('stop_place:v2:%.4f:%.4f', $lat, $lng);
+        // v3: landmarks within 1 km, with the reverse-lookup fallback.
+        $key = sprintf('stop_place:v3:%.4f:%.4f', $lat, $lng);
         $cached = Cache::get($key);
         if (is_array($cached) && isset($cached['address'], $cached['place'])) {
             return $cached;
@@ -331,6 +331,58 @@ class StopPlaceResolver
      * @return array{name: string, distance_m: int}|null
      */
     protected function landmark(float $lat, float $lng, ?Company $company, ?User $user): ?array
+    {
+        return $this->landmarkFromPlaces($lat, $lng, $company, $user)
+            ?? $this->landmarkFromGeoapifyReverse($lat, $lng);
+    }
+
+    /**
+     * Fallback where the places data is thin (or the company's map credits
+     * are used up): Geoapify's reverse lookup lists named places around the
+     * spot with their distance (e.g. a clinic 504 m away).
+     *
+     * @return array{name: string, distance_m: int}|null
+     */
+    private function landmarkFromGeoapifyReverse(float $lat, float $lng): ?array
+    {
+        $key = trim((string) config('places.providers.geoapify.api_key'));
+        if ($key === '' || ! config('places.providers.geoapify.enabled', true)) {
+            return null;
+        }
+        try {
+            $base = rtrim((string) config('places.providers.geoapify.base_url', 'https://api.geoapify.com'), '/');
+            $rows = Http::timeout(3)->acceptJson()->get($base.'/v1/geocode/reverse', [
+                'lat' => $lat,
+                'lon' => $lng,
+                'limit' => 5,
+                'format' => 'json',
+                'apiKey' => $key,
+            ])->json('results') ?? [];
+            $best = null;
+            foreach ($rows as $row) {
+                $name = trim((string) ($row['name'] ?? ''));
+                $d = (float) ($row['distance'] ?? INF);
+                // Named places only (not towns or streets), within reach.
+                if ($name === '' || ! in_array($row['result_type'] ?? '', ['amenity', 'building'], true) || $d > self::LANDMARK_RADIUS_METERS) {
+                    continue;
+                }
+                if ($best === null || $d < $best['distance_m']) {
+                    $best = ['name' => mb_substr($name, 0, 120), 'distance_m' => (int) round($d)];
+                }
+            }
+
+            return $best;
+        } catch (Throwable $e) {
+            Log::debug('field_activity.stop_place.landmark_reverse_failed', ['message' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * @return array{name: string, distance_m: int}|null
+     */
+    private function landmarkFromPlaces(float $lat, float $lng, ?Company $company, ?User $user): ?array
     {
         if ($company === null) {
             return null;

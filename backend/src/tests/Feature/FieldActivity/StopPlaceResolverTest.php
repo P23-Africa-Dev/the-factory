@@ -236,6 +236,35 @@ class StopPlaceResolverTest extends TestCase
         Http::assertSent(fn ($req) => str_contains(urldecode($req->url()), ',1000'));
     }
 
+    public function test_the_landmark_falls_back_to_the_reverse_lookup_where_places_data_is_thin(): void
+    {
+        Config::set('places.providers.google.api_key', '');
+        Config::set('places.providers.foursquare.api_key', '');
+        Config::set('billing.credit_enforce', false);
+        // Production case (Ojo): the places search finds nothing within 1 km, but the
+        // reverse lookup lists the clinic (504 m) and a filling station (665 m).
+        Http::fake(function (\Illuminate\Http\Client\Request $request) {
+            $url = urldecode($request->url());
+            if (str_contains($url, '/v2/places')) {
+                return Http::response(['features' => []]);
+            }
+            if (str_contains($url, '/v1/geocode/reverse') && ! str_contains($url, 'type=')) {
+                return Http::response(['results' => [
+                    ['name' => 'Redeem Medical Center Annex', 'result_type' => 'amenity', 'distance' => 504.4],
+                    ['name' => 'Energium filling station', 'result_type' => 'amenity', 'distance' => 665.4],
+                    ['city' => 'Ojo', 'result_type' => 'city', 'distance' => 3.8],
+                ]]);
+            }
+
+            return Http::response(['results' => [['result_type' => 'city', 'city' => 'Ojo', 'distance' => 3.8]]]);
+        });
+
+        $r = app(StopPlaceResolver::class)->resolve(self::LAT, self::LNG, $this->company());
+
+        $this->assertSame('Plus code F587+PFJ, Ojo', $r['address']);
+        $this->assertSame(['name' => 'Redeem Medical Center Annex', 'distance_m' => 504], $r['place']['landmark']);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     /**
