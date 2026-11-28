@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from "react";
 import { useAuthStore } from "@/store/auth";
+import type { StopPlace } from "@/lib/tracking/stop-place";
 import { useTrackingStore } from "@/store/tracking";
 import { useAttendanceMapStore } from "@/store/attendance-map";
 import { useFieldActivityLiveStore } from "@/store/field-activity-live";
@@ -444,6 +445,7 @@ export function useTrackingWebSocket(options: UseTrackingWebSocketOptions = {}) 
             record_status?: "pending" | "recorded";
             outcome?: string | null;
             source?: "detected" | "manual";
+            place?: StopPlace | null;
           };
         } | undefined;
         if (payload?.user_id != null && payload.stop?.id != null) {
@@ -465,6 +467,7 @@ export function useTrackingWebSocket(options: UseTrackingWebSocketOptions = {}) 
             record_status: payload.stop.record_status,
             outcome: payload.stop.outcome,
             source: payload.stop.source,
+            place: payload.stop.place,
           });
         }
       }

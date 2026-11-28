@@ -6,6 +6,7 @@ import { OverlayPortal } from '@/components/shared/OverlayPortal';
 import { AttachmentPicker } from './AttachmentPicker';
 import { PlacePickerSheet } from './PlacePickerSheet';
 import { Section, StopDetailsFields } from './StopDetailsFields';
+import { StopPlaceDetails } from './StopPlaceDetails';
 import { useRecordStop } from './queries';
 import { formFromStop, stopWindow, toRecordInput, validateStopForm, type FormState } from './rules';
 import type { ReportStop, StopActivity } from './types';
@@ -87,6 +88,13 @@ export function StopRecordSheet({
                     {placeState === 'confirmed' && 'Confirmed'}
                     {placeState === 'unconfirmed' && 'Detected from GPS · is this the right place?'}
                   </p>
+                  <StopPlaceDetails
+                    address={shownPlace.address}
+                    place={form.place ? null : stop.place}
+                    latitude={shownPlace.latitude}
+                    longitude={shownPlace.longitude}
+                    mapsUrl={form.place ? null : stop.maps_url}
+                  />
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">

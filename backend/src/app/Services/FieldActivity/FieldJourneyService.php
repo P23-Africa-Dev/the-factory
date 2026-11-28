@@ -412,6 +412,8 @@ class FieldJourneyService
                 'latitude' => $stop->latitude,
                 'longitude' => $stop->longitude,
                 'address' => $stop->address,
+                'place' => $stop->placePayload(),
+                'maps_url' => $stop->mapsUrl(),
                 'color' => $color,
                 'stop_id' => $stop->id,
                 'classification' => $stop->classification?->value,

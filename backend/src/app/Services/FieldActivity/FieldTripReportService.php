@@ -424,6 +424,8 @@ class FieldTripReportService
             $fill['longitude'] = $lng;
             $fill['address'] = isset($location['address']) ? mb_substr((string) $location['address'], 0, 255) : $stop->address;
             $fill['location_status'] = FieldStop::LOCATION_CORRECTED;
+            // The stored plus code / landmark described the detected spot.
+            $fill['place'] = null;
         } elseif ($action === 'confirm' || $stop->location_status === FieldStop::LOCATION_UNCONFIRMED || $stop->location_status === null) {
             // Saving without changing the place confirms it (the quick, 2-tap path).
             if ($stop->location_status !== FieldStop::LOCATION_CORRECTED) {

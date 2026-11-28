@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { stopMapsUrl } from "@/lib/tracking/stop-place";
 import {
   FIELD_TRIP_STATE_LABEL,
   formatDistanceMeters,
@@ -85,6 +86,10 @@ export function buildFieldTripStopPopupHtml(params: {
   agentName?: string | null;
   recordStatus?: "pending" | "recorded" | null;
   outcome?: string | null;
+  /** Plus code / landmark line under the address, and the exact spot. */
+  placeLine?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }): string {
   if (params.kind === "start") {
     return `<div style="${WRAP}">
@@ -103,10 +108,16 @@ export function buildFieldTripStopPopupHtml(params: {
     params.durationSeconds != null ? formatElapsed(params.durationSeconds * 1000) : "--";
   return `<div style="${WRAP}">
     <div style="font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(params.label || "Stop")}</div>
+    ${params.placeLine ? `<div style="margin-top:2px;font-size:11px;color:#64748b;">${escapeHtml(params.placeLine)}</div>` : ""}
     ${params.agentName ? `<div style="margin-top:2px;font-size:12px;color:#475569;">${escapeHtml(params.agentName)}</div>` : ""}
     <div style="margin-top:4px;font-size:12px;line-height:1.5;color:#334155;">
       Arrived ${escapeHtml(formatClock(params.arrivedAt))} · ${escapeHtml(duration)}<br/>
       <span>${escapeHtml(classification)}</span>
     </div>
+    ${
+      params.latitude != null && params.longitude != null
+        ? `<a href="${escapeHtml(stopMapsUrl(params.latitude, params.longitude))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px;font-size:11px;font-weight:700;color:#2F5E71;">Open in Google Maps</a>`
+        : ""
+    }
   </div>`;
 }

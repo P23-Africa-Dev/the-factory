@@ -92,7 +92,7 @@ describe("CSV builders", () => {
     const lines = csv.split("\r\n");
     expect(lines).toHaveLength(2);
     expect(lines[1]).toBe(
-      '7,2026-07-29,Amara,70,2026-07-29T09:10:00Z,2026-07-29T09:30:00Z,1200,customer_visit,"12 Allen Ave, Ikeja",6.5,3.3,,,,,,,,no,no,0',
+      '7,2026-07-29,Amara,70,2026-07-29T09:10:00Z,2026-07-29T09:30:00Z,1200,customer_visit,"12 Allen Ave, Ikeja",6.5,3.3,,,,,,,,no,no,0,,,,,',
     );
   });
 
@@ -124,6 +124,8 @@ describe("CSV builders", () => {
             source: "manual",
             off_route: true,
             attachments: [{ id: 1, client_attachment_id: null, field_stop_id: 71, mime_type: "image/jpeg", size_bytes: 1, original_name: "a.jpg", caption: null, is_image: true, captured_at: null, url: "" }],
+            place: { precision: "street", plus_code: "F587+PFJ", landmark: { name: "Redeem Medical Center Annex", distance_m: 504 } },
+            maps_url: "https://www.google.com/maps/search/?api=1&query=6.500000,3.300000",
           },
         ],
       },
@@ -131,6 +133,10 @@ describe("CSV builders", () => {
     const lines = csv.split("\r\n");
     expect(lines[0]).toContain("record_status,customer_or_location,outcome");
     expect(lines[1]).toContain("recorded,Mama Put Ltd,follow_up,2026-08-02,'=call back Friday,corrected,Next door,yes,yes,1");
+    expect(lines[0]).toContain("plus_code,address_precision,landmark,landmark_distance_m,maps_url");
+    expect(lines[1]).toContain(
+      ',F587+PFJ,street,Redeem Medical Center Annex,504,"https://www.google.com/maps/search/?api=1&query=6.500000,3.300000"',
+    );
   });
 });
 

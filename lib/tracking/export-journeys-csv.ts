@@ -108,6 +108,11 @@ export function buildStopsCsv(trips: TripStops[], agentName?: string): string {
     "added_by_agent",
     "off_route",
     "attachments",
+    "plus_code",
+    "address_precision",
+    "landmark",
+    "landmark_distance_m",
+    "maps_url",
   ];
   const rows = trips.flatMap(({ journey, stops }) =>
     stops.map((stop) => [
@@ -132,6 +137,11 @@ export function buildStopsCsv(trips: TripStops[], agentName?: string): string {
       stop.source === "manual" ? "yes" : "no",
       stop.off_route ? "yes" : "no",
       stop.attachments?.length ?? 0,
+      stop.place?.plus_code ?? "",
+      stop.place?.precision ?? "",
+      stop.place?.landmark?.name ?? "",
+      stop.place?.landmark?.distance_m ?? "",
+      stop.maps_url ?? "",
     ]),
   );
   return toCsv(header, rows);

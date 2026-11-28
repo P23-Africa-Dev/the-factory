@@ -83,6 +83,9 @@ class MapboxGeocodingService
         /** @var \App\DTO\Places\PlaceResult $place */
         return [
             'place_name' => $place->formattedAddress !== '' ? $place->formattedAddress : $place->name,
+            // Where the answer is: a reverse lookup can return a place far away.
+            'latitude' => $place->latitude,
+            'longitude' => $place->longitude,
         ];
     }
 

@@ -134,6 +134,8 @@ return [
     'mapbox' => [
         // Use a server-side token when available, fallback keeps local/dev parity.
         'access_token' => env('MAPBOX_ACCESS_TOKEN', env('NEXT_PUBLIC_MAPBOX_TOKEN')),
+        // Secret token for server-side reverse geocoding of field stops (precise addresses).
+        'server_token' => env('MAPBOX_SERVER_TOKEN', env('MAPBOX_ACCESS_TOKEN')),
     ],
 
     'ai' => [

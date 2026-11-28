@@ -33,6 +33,7 @@ import {
   StopRecordPanel,
   TripSummaryPanel,
 } from "@/components/operations/stop-record-panel";
+import { stopPlaceLine } from "@/lib/tracking/stop-place";
 import {
   buildJourneysCsv,
   buildStopsCsv,
@@ -314,6 +315,11 @@ export function JourneyView({
                             {event.address}
                           </p>
                         ) : null}
+                        {stopPlaceLine(event.address, event.place) ? (
+                          <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2">
+                            {stopPlaceLine(event.address, event.place)}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </button>
@@ -438,6 +444,11 @@ export function JourneyView({
                             <p className="text-[11px] font-bold text-[#0B1215] truncate">
                               {stop.address || `Stop ${index + 1}`}
                             </p>
+                            {stopPlaceLine(stop.address, stop.location_status === "corrected" ? null : stop.place) ? (
+                              <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2">
+                                {stopPlaceLine(stop.address, stop.location_status === "corrected" ? null : stop.place)}
+                              </p>
+                            ) : null}
                             <p className="text-[10px] text-gray-500 mt-0.5">
                               {formatStopWindow(stop.arrived_at, stop.departed_at) ?? "Time unavailable"}
                               {stop.duration_seconds > 0

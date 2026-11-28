@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { StopPlace } from "@/lib/tracking/stop-place";
 import {
   appendTrailPoint,
   FIELD_TRIP_ENDED_LINGER_MS,
@@ -22,6 +23,7 @@ export type FieldActivityLiveStop = {
   record_status?: "pending" | "recorded";
   outcome?: string | null;
   source?: "detected" | "manual";
+  place?: StopPlace | null;
 };
 
 export type FieldActivityLiveAgent = {

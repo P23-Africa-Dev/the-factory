@@ -1,4 +1,5 @@
 /** Trip report: what the person did at each stop of a field trip. */
+import type { StopPlace } from './place';
 
 export type StopActivity = 'customer_visit' | 'lead_visit' | 'org_visit' | 'personal' | 'ignore';
 export type StopOutcome = 'successful' | 'follow_up' | 'nobody_available' | 'not_interested' | 'other';
@@ -29,6 +30,10 @@ export interface ReportStop {
   latitude: number;
   longitude: number;
   address: string | null;
+  /** Precision, plus code and nearest landmark. */
+  place?: StopPlace | null;
+  /** Google Maps at the exact spot. */
+  maps_url?: string | null;
   duration_seconds: number;
   classification: StopActivity | 'pending';
   match_type: string | null;
