@@ -38,6 +38,9 @@ class StopPlaceResolver
 
     private const GOOGLE_DENIED_KEY = 'stop_place:google_unavailable';
 
+    /** How far to look for a well-known place to mention ("near X, 650 m"). */
+    public const LANDMARK_RADIUS_METERS = 1000;
+
     /** A generic reverse answer farther than this is about somewhere else. */
     private const GENERIC_MAX_METERS = 60.0;
 
@@ -54,7 +57,8 @@ class StopPlaceResolver
     public function resolve(float $lat, float $lng, ?Company $company = null, ?User $user = null): array
     {
         // Cached per ~11 m cell: people stop at the same places every day.
-        $key = sprintf('stop_place:v1:%.4f:%.4f', $lat, $lng);
+        // v2: landmarks are looked for within 1 km (was 500 m).
+        $key = sprintf('stop_place:v2:%.4f:%.4f', $lat, $lng);
         $cached = Cache::get($key);
         if (is_array($cached) && isset($cached['address'], $cached['place'])) {
             return $cached;
@@ -322,7 +326,7 @@ class StopPlaceResolver
     }
 
     /**
-     * The nearest named place within 500 m, as context ("near X, 120 m").
+     * The nearest named place within 1 km, as context ("near X, 120 m").
      *
      * @return array{name: string, distance_m: int}|null
      */
@@ -335,7 +339,7 @@ class StopPlaceResolver
             $outcome = $this->places->nearby(
                 lat: $lat,
                 lng: $lng,
-                radiusM: 500,
+                radiusM: self::LANDMARK_RADIUS_METERS,
                 categories: null,
                 limit: 10,
                 company: $company,
@@ -349,7 +353,7 @@ class StopPlaceResolver
                     continue;
                 }
                 $d = GeoDistance::haversineMeters($lat, $lng, (float) $p->latitude, (float) $p->longitude);
-                if ($d <= 500 && ($best === null || $d < $best['distance_m'])) {
+                if ($d <= self::LANDMARK_RADIUS_METERS && ($best === null || $d < $best['distance_m'])) {
                     $best = ['name' => mb_substr($name, 0, 120), 'distance_m' => (int) round($d)];
                 }
             }

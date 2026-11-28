@@ -208,6 +208,34 @@ class StopPlaceResolverTest extends TestCase
         $this->assertStringStartsWith('Mama Ngozi Provisions', (string) $near->address);
     }
 
+    public function test_the_nearest_landmark_within_a_kilometre_is_named_with_its_distance(): void
+    {
+        Config::set('places.providers.google.api_key', '');
+        Config::set('places.providers.foursquare.api_key', '');
+        Config::set('billing.credit_enforce', false);
+        $feature = fn (string $name, float $lat, float $lng): array => [
+            'type' => 'Feature',
+            'properties' => ['name' => $name, 'formatted' => $name, 'place_id' => md5($name)],
+            'geometry' => ['type' => 'Point', 'coordinates' => [$lng, $lat]],
+        ];
+        Http::fake(function (\Illuminate\Http\Client\Request $request) use ($feature) {
+            if (! str_contains($request->url(), '/v2/places')) {
+                return Http::response(['results' => []]);
+            }
+
+            return Http::response(['features' => [
+                $feature('Far Supermarket', self::LAT + 0.012, self::LNG), // ~1.3 km: too far to mention
+                $feature('Redeem Medical Center Annex', self::CLINIC_LAT, self::CLINIC_LNG), // 504 m
+            ]]);
+        });
+
+        $r = app(StopPlaceResolver::class)->resolve(self::LAT, self::LNG, $this->company());
+
+        $this->assertSame(['name' => 'Redeem Medical Center Annex', 'distance_m' => 504], $r['place']['landmark']);
+        $this->assertStringNotContainsString('Redeem', $r['address']);
+        Http::assertSent(fn ($req) => str_contains(urldecode($req->url()), ',1000'));
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     /**
