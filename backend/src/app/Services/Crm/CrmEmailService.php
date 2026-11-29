@@ -1084,6 +1084,13 @@ class CrmEmailService
         }
 
         $raw = $provider->getMessage($accountDTO, $providerMessageId);
+
+        // A reply we already filed from the reply-routing inbox and forwarded to
+        // the user's mailbox: skip it so it is not stored twice.
+        if (is_string($raw['headers'] ?? null) && preg_match('/^X-Factory23-Relay:/im', $raw['headers'])) {
+            return false;
+        }
+
         $parsed = $provider->parseMessage($raw);
 
         // Skip trashed/spam messages (label-based filtering is provider-specific;
@@ -1381,6 +1388,135 @@ class CrmEmailService
                     throw ValidationException::withMessages([
             'email_account_id' => ['No active email account is connected. Connect an email account to send CRM emails.'],
         ]);
+    }
+
+    public static function inboundProviderMessageId(string $resendEmailId): string
+    {
+        return 'resend-inbound-' . $resendEmailId;
+    }
+
+    /**
+     * Split "Name <addr@x>" (or a bare address) into [name, lowercase address].
+     *
+     * @return array{0:?string,1:string}
+     */
+    public static function parseAddress(string $value): array
+    {
+        $value = trim($value);
+
+        if (preg_match('/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/', $value, $m)) {
+            $name = trim($m[1]);
+
+            return [$name !== '' ? $name : null, strtolower(trim($m[2]))];
+        }
+
+        return [null, strtolower($value)];
+    }
+
+    /**
+     * File a reply that came in through reply routing (Resend inbound) under the
+     * conversation of the CRM email it answers.
+     *
+     * @param  array<string,mixed>  $email  Resend "retrieve received email" response.
+     * @param  list<array{filename:string,mime_type:string,content:string}>  $attachments
+     */
+    public function recordInboundReply(CrmEmailMessage $original, array $email, array $attachments, string $resendEmailId): CrmEmailMessage
+    {
+        $companyId = (int) $original->company_id;
+        $leadId = $original->lead_id !== null ? (int) $original->lead_id : null;
+        $thread = $original->thread;
+
+        $headerFrom = is_array($email['headers'] ?? null) ? (string) ($email['headers']['from'] ?? '') : '';
+        [$fromName, $fromEmail] = self::parseAddress($headerFrom !== '' ? $headerFrom : (string) ($email['from'] ?? ''));
+
+        $mailbox = strtolower((string) $original->gmail_account_email);
+        $direction = $fromEmail !== '' && $fromEmail === $mailbox
+            ? CrmEmailDirection::Sent
+            : CrmEmailDirection::Received;
+
+        $recipients = static fn (mixed $list): array => collect(is_array($list) ? $list : [])
+            ->map(function (mixed $value): array {
+                [$name, $address] = self::parseAddress((string) $value);
+
+                return array_filter(['email' => $address, 'name' => $name], static fn ($v) => $v !== null);
+            })
+            ->filter(static fn (array $r): bool => ($r['email'] ?? '') !== '')
+            ->values()
+            ->all();
+
+        $text = (string) ($email['text'] ?? '');
+        $html = (string) ($email['html'] ?? '');
+        $receivedAt = isset($email['created_at']) ? Carbon::parse((string) $email['created_at']) : now();
+
+        $message = DB::transaction(function () use ($original, $thread, $companyId, $leadId, $resendEmailId, $direction, $fromName, $fromEmail, $email, $recipients, $text, $html, $receivedAt, $attachments): CrmEmailMessage {
+            $message = CrmEmailMessage::query()->create([
+                'company_id' => $companyId,
+                'thread_id' => $original->thread_id,
+                'lead_id' => $leadId,
+                'gmail_message_id' => self::inboundProviderMessageId($resendEmailId),
+                'gmail_thread_id' => $original->gmail_thread_id,
+                'direction' => $direction,
+                'status' => CrmEmailStatus::Delivered,
+                'from_name' => $fromName,
+                'from_email' => $fromEmail,
+                'to_recipients' => $recipients($email['to'] ?? []),
+                'cc_recipients' => $recipients($email['cc'] ?? []),
+                'bcc_recipients' => [],
+                'subject' => (string) ($email['subject'] ?? $original->subject),
+                'body_html' => $html !== '' ? $html : null,
+                'body_text' => $text !== '' ? $text : strip_tags($html),
+                'is_read' => $direction === CrmEmailDirection::Sent,
+                'gmail_account_email' => $original->gmail_account_email,
+                'sent_at' => $direction === CrmEmailDirection::Sent ? $receivedAt : null,
+                'received_at' => $direction === CrmEmailDirection::Received ? $receivedAt : null,
+            ]);
+
+            foreach ($attachments as $attachment) {
+                $path = 'crm-email-attachments/company-' . $companyId . '/lead-' . ($leadId ?? 0)
+                    . '/inbound-' . Str::uuid() . '-' . Str::limit(preg_replace('/[^A-Za-z0-9._-]+/', '_', $attachment['filename']) ?: 'attachment', 120, '');
+                Storage::disk('local')->put($path, $attachment['content']);
+
+                CrmEmailAttachment::query()->create([
+                    'company_id' => $companyId,
+                    'message_id' => $message->id,
+                    'gmail_message_id' => $message->gmail_message_id,
+                    'filename' => $attachment['filename'],
+                    'mime_type' => $attachment['mime_type'],
+                    'size_bytes' => strlen($attachment['content']),
+                    'storage_disk' => 'local',
+                    'storage_path' => $path,
+                    'sync_status' => 'synced',
+                ]);
+            }
+
+            if ($thread !== null) {
+                $thread->update([
+                    'snippet' => Str::limit($text !== '' ? $text : strip_tags($html), 180),
+                    'last_message_at' => $receivedAt,
+                    'message_count' => $thread->messages()->count(),
+                    'unread_count' => $thread->messages()->where('is_read', false)->count(),
+                ]);
+            }
+
+            return $message;
+        });
+
+        $this->logActivity($companyId, null, $direction === CrmEmailDirection::Sent ? 'sync_sent' : 'sync_received', [
+            'message_id' => $message->id,
+            'provider_message_id' => $message->gmail_message_id,
+            'provider_thread_id' => $original->gmail_thread_id,
+            'subject' => $message->subject,
+            'from_email' => $fromEmail,
+            'direction' => $direction->value,
+            'source' => 'reply_routing',
+        ], $message->id, $original->thread_id !== null ? (int) $original->thread_id : null, $leadId);
+
+        if ($leadId !== null) {
+            $this->invalidateLeadCache($companyId, $leadId);
+        }
+        $this->cacheService->bumpCompanyVersion($companyId);
+
+        return $message;
     }
 
     private function userHasActiveEmailAccount(int $companyId, int $userId): bool

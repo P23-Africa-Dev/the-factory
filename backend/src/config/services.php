@@ -128,6 +128,16 @@ return [
             'mailer' => env('CRM_PLATFORM_SEND_MAILER', 'resend'),
             'from_address' => env('CRM_PLATFORM_FROM_ADDRESS', 'crm@thefactory23.com'),
             'brand' => env('CRM_PLATFORM_SENDER_BRAND', 'Factory23'),
+            // Reply routing. When set (e.g. reply.thefactory23.com), each email is
+            // sent from r-{token}@<reply_domain>, a domain whose MX points at Resend
+            // inbound, so a reply that ignores Reply-To still reaches the CRM and is
+            // forwarded to the user's mailbox. Empty: send from from_address.
+            'reply_domain' => strtolower(trim((string) env('CRM_PLATFORM_REPLY_DOMAIN', ''))),
+            // Resend webhook signing secret (whsec_...) for the email.received event.
+            'inbound_webhook_secret' => env('RESEND_INBOUND_WEBHOOK_SECRET'),
+            // Reading received emails needs a full-access Resend key; the default
+            // sending key is send-only.
+            'inbound_api_key' => env('RESEND_INBOUND_API_KEY', env('RESEND_API_KEY')),
         ],
     ],
 
