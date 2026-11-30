@@ -192,6 +192,14 @@ export function JourneyView({
                   </span>
                 ) : null}
               </h1>
+              {journey?.destination?.name ? (
+                <p className="text-[12px] font-bold text-[#2F5E71] truncate">
+                  Trip to {journey.destination.name}
+                  {journey.destination.address ? (
+                    <span className="font-medium text-gray-500"> · {journey.destination.address}</span>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
           </div>
 

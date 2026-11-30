@@ -10,6 +10,7 @@ import { PlaceAutocompleteField } from './PlaceAutocompleteField';
 import { saveLocationFormSchema } from '../schema';
 import type { CreateSavedLocationInput } from '../types';
 import type { RetrievedPlace } from '@/lib/map/place-search';
+import { shortPlusCode } from '@/features/field-trip/report/place';
 
 export type SaveLocationSheetProps = {
   visible: boolean;
@@ -22,6 +23,8 @@ export type SaveLocationSheetProps = {
   onSubmit: (input: CreateSavedLocationInput) => void;
   /** Called when the user picks a Google/Mapbox place so the map pin can move. */
   onCoordinatesChange?: (latitude: number, longitude: number, address: string) => void;
+  /** Opened from "Search an address": the address field comes first. */
+  searchFirst?: boolean;
 };
 
 export function SaveLocationSheet({
@@ -34,6 +37,7 @@ export function SaveLocationSheet({
   onClose,
   onSubmit,
   onCoordinatesChange,
+  searchFirst = false,
 }: SaveLocationSheetProps) {
   const [name, setName] = useState(initialName ?? '');
   const [type, setType] = useState('office');
@@ -102,12 +106,33 @@ export function SaveLocationSheet({
     });
   };
 
+  const addressField = (
+    <div>
+      <label className="block text-xs font-semibold text-[#9FC4C6] mb-1.5">
+        {searchFirst ? 'Search the address to save' : 'Address'}
+      </label>
+      <PlaceAutocompleteField
+        value={address}
+        onChange={setAddress}
+        onPlaceSelect={handlePlaceSelect}
+        placeholder="Search address or place…"
+        disabled={isSubmitting}
+        proximity={[resolvedLng, resolvedLat]}
+        inputClassName="w-full h-12 bg-white rounded-xl px-4 text-[#09232D] placeholder-gray-400 focus:outline-none text-sm font-semibold border-none"
+      />
+      <p className="mt-1 text-[10px] text-white/50">
+        Plus code {shortPlusCode(resolvedLat, resolvedLng)} · {resolvedLat.toFixed(5)}, {resolvedLng.toFixed(5)}
+      </p>
+      {errors.address && <p className="text-[#FD6046] text-[10px] mt-1">{errors.address}</p>}
+    </div>
+  );
+
   return createPortal(
     <div className="fixed inset-0 z-[60000] flex items-end justify-center font-sans">
       <div className="absolute inset-0 bg-[#051014]/70" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
         <div className="sticky top-0 bg-[#0B3343] px-5 pt-5 pb-3 flex items-center justify-between border-b border-white/10">
-          <h3 className="font-bold text-lg text-white">Save Location</h3>
+          <h3 className="font-bold text-lg text-white">Save place</h3>
           <button
             type="button"
             onClick={onClose}
@@ -119,6 +144,7 @@ export function SaveLocationSheet({
         </div>
 
         <div className="px-5 py-4 flex flex-col gap-4">
+          {searchFirst && addressField}
           <div>
             <label className="block text-xs font-semibold text-[#9FC4C6] mb-1.5">Name *</label>
             <input
@@ -133,35 +159,25 @@ export function SaveLocationSheet({
 
           <div>
             <label className="block text-xs font-semibold text-[#9FC4C6] mb-1.5">Type</label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full h-12 bg-white rounded-xl px-4 text-[#09232D] focus:outline-none text-sm font-semibold border-none appearance-none cursor-pointer"
-            >
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Place type">
               {SAVED_LOCATION_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
+                <button
+                  key={t.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === t.value}
+                  onClick={() => setType(t.value)}
+                  className={`min-h-9 rounded-full px-3 text-xs font-semibold transition-colors ${
+                    type === t.value ? 'bg-[#75ADAF] text-white' : 'bg-white/10 text-white/80 active:bg-white/20'
+                  }`}
+                >
                   {t.label}
-                </option>
+                </button>
               ))}
-            </select>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#9FC4C6] mb-1.5">Address</label>
-            <PlaceAutocompleteField
-              value={address}
-              onChange={setAddress}
-              onPlaceSelect={handlePlaceSelect}
-              placeholder="Search address or place…"
-              disabled={isSubmitting}
-              proximity={[longitude, latitude]}
-              inputClassName="w-full h-12 bg-white rounded-xl px-4 text-[#09232D] placeholder-gray-400 focus:outline-none text-sm font-semibold border-none"
-            />
-            <p className="mt-1 text-[10px] text-white/40">
-              {resolvedLat.toFixed(6)}, {resolvedLng.toFixed(6)}
-            </p>
-            {errors.address && <p className="text-[#FD6046] text-[10px] mt-1">{errors.address}</p>}
-          </div>
+          {!searchFirst && addressField}
 
           <div>
             <label className="block text-xs font-semibold text-[#9FC4C6] mb-1.5">Description</label>

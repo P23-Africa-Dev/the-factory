@@ -316,6 +316,9 @@ function JourneyHistoryContent(): React.ReactElement {
 
                   <div className="flex-1 min-w-0 pb-2">
                     <div className="bg-white/5 border border-white/10 rounded-2xl p-4 shadow-sm hover:border-white/20 transition-all">
+                      {journey.destination?.name && (
+                        <p className="mb-2 truncate text-[13px] font-bold text-white">Trip to {journey.destination.name}</p>
+                      )}
                       <div className="flex items-center justify-between gap-3 mb-3">
                         <div>
                           {clockIn ? (

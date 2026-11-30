@@ -326,6 +326,7 @@ function JourneyHistoryContent() {
                               {isActive ? "Active" : autoEnded ? "Auto-ended" : "Completed"}
                             </span>
                             <ReportStatusBadge journey={journey} />
+                                {journey.destination?.name ? (<span className="max-w-[160px] truncate rounded-full bg-[#EEF4F4] px-2 py-0.5 text-[10px] font-bold text-[#2F5E71]">Trip to {journey.destination.name}</span>) : null}
                           </div>
 
                           {/* Grid metrics */}

@@ -93,9 +93,14 @@ class FieldTripService
         $lng = isset($data['longitude']) ? (float) $data['longitude'] : null;
         $hasFix = $lat !== null && $lng !== null && GeoDistance::isValidCoordinate($lat, $lng);
         $accuracy = isset($data['accuracy_meters']) ? (float) $data['accuracy_meters'] : null;
+        $meta = $hasFix ? ['start' => ['latitude' => $lat, 'longitude' => $lng]] : [];
+        $destination = self::cleanDestination($data['destination'] ?? null);
+        if ($destination !== null) {
+            $meta['destination'] = $destination;
+        }
 
         try {
-            $session = DB::transaction(function () use ($company, $user, $clientTripId, $startedAt, $hasFix, $lat, $lng, $accuracy): FieldActivitySession {
+            $session = DB::transaction(function () use ($company, $user, $clientTripId, $startedAt, $hasFix, $lat, $lng, $accuracy, $meta): FieldActivitySession {
                 $session = FieldActivitySession::query()->create([
                     'company_id' => $company->id,
                     'user_id' => $user->id,
@@ -110,7 +115,7 @@ class FieldTripService
                     'last_recorded_at' => $startedAt,
                     'last_received_at' => now(),
                     'last_movement_state' => FieldMovementState::STOPPED,
-                    'meta' => $hasFix ? ['start' => ['latitude' => $lat, 'longitude' => $lng]] : [],
+                    'meta' => $meta,
                 ]);
 
                 if ($hasFix) {
@@ -453,6 +458,36 @@ class FieldTripService
     /**
      * @return array<string, mixed>
      */
+    /**
+     * The place a trip was started toward from the map, or null.
+     *
+     * @return array{name: string, address: ?string, latitude: float, longitude: float}|null
+     */
+    public static function cleanDestination(mixed $d): ?array
+    {
+        if (! is_array($d) || ! isset($d['name'], $d['latitude'], $d['longitude'])) {
+            return null;
+        }
+        $lat = (float) $d['latitude'];
+        $lng = (float) $d['longitude'];
+        if (! GeoDistance::isValidCoordinate($lat, $lng) || trim((string) $d['name']) === '') {
+            return null;
+        }
+
+        return [
+            'name' => mb_substr(trim((string) $d['name']), 0, 160),
+            'address' => isset($d['address']) && trim((string) $d['address']) !== '' ? mb_substr(trim((string) $d['address']), 0, 255) : null,
+            'latitude' => $lat,
+            'longitude' => $lng,
+        ];
+    }
+
+    /** @return array{name: string, address: ?string, latitude: float, longitude: float}|null */
+    public static function destinationOf(FieldActivitySession $trip): ?array
+    {
+        return self::cleanDestination(is_array($trip->meta) ? ($trip->meta['destination'] ?? null) : null);
+    }
+
     public function serializeTrip(FieldActivitySession $trip): array
     {
         $base = $this->sessionService->serializeSession($trip);
@@ -462,6 +497,7 @@ class FieldTripService
             ...$base,
             'elapsed_seconds' => $trip->started_at ? (int) $trip->started_at->diffInSeconds($end) : 0,
             'report_status' => (string) ($trip->report_status ?? FieldActivitySession::REPORT_NONE),
+            'destination' => self::destinationOf($trip),
             'open_stop' => (bool) FieldStop::query()
                 ->where('field_activity_session_id', $trip->id)
                 ->whereNull('departed_at')

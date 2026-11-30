@@ -139,6 +139,8 @@ export type JourneyCard = {
   end_reason?: string | null;
   /** The phone's last tracking report (field trips only). */
   tracking_health?: TrackingHealth | null;
+  /** Field trips started from the map toward a place ("Trip to <name>"). */
+  destination?: { name: string; address?: string | null; latitude: number; longitude: number } | null;
   /** Field trips: the trip report and ELY's summary. */
   report_status?: TripReportStatus | null;
   report_submitted_at?: string | null;

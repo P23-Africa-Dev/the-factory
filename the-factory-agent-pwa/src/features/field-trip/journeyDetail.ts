@@ -34,6 +34,8 @@ export interface JourneyDetailDto {
     status?: string;
     /** Field trips: the trip report. */
     report_status?: 'none' | 'due' | 'submitted' | null;
+    /** Started from the map toward a place. */
+    destination?: { name: string; address?: string | null; latitude: number; longitude: number } | null;
     report_submitted_at?: string | null;
     ai_summary?: TripAiSummary | null;
     records?: Completeness | null;
@@ -66,7 +68,8 @@ export function journeyTitle(j: JourneyDetailDto['journey'] | undefined): string
   if (j.source !== 'field_trip') return j.date ?? 'Journey';
   const start = time(j.started_at);
   const end = j.ended_at ? time(j.ended_at) : 'now';
-  return start ? `Field trip · ${start} – ${end}` : 'Field trip';
+  const label = j.destination?.name ? `Trip to ${j.destination.name}` : 'Field trip';
+  return start ? `${label} · ${start} – ${end}` : label;
 }
 
 export function journeySubtitle(j: JourneyDetailDto['journey'] | undefined): string | null {
