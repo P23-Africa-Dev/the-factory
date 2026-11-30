@@ -41,10 +41,21 @@ export function RouteModesSheet({
   note?: string | null;
 }) {
   const anyEstimate = MODES.some(({ mode }) => routes[mode]?.estimated);
+  const selected = hasDestination ? routes[transportMode] : undefined;
   return (
     <div className="px-5 pb-3 text-[#09232D]">
       <div className="mb-4 flex items-center justify-between">
-        <h4 className="font-sans text-base font-bold text-[#09232D]">{MODE_LABELS[transportMode]}</h4>
+        {/* The selected mode and its distance, e.g. "Two-wheeler · 15 km". */}
+        <h4 className="font-sans text-base font-bold text-[#09232D]">
+          {MODE_LABELS[transportMode]}
+          {selected && (
+            <span className="font-semibold text-[#1D7293]">
+              {' · '}
+              {selected.estimated ? '~' : ''}
+              {formatDistanceMeters(selected.distance)}
+            </span>
+          )}
+        </h4>
         <div className="flex gap-2">
           <button
             type="button"
@@ -103,21 +114,17 @@ export function RouteModesSheet({
                   type="button"
                   onClick={() => onSelectMode(mode)}
                   aria-pressed={active}
-                  className="relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 focus:outline-none"
+                  aria-label={`${MODE_LABELS[mode]}${r ? `, ${formatDurationSeconds(r.duration)}, ${formatDistanceMeters(r.distance)}` : ''}`}
+                  className="relative flex flex-1 flex-row items-center justify-center gap-2 py-2 focus:outline-none"
                 >
-                  <span className="flex items-center gap-2">
-                    <img src={icon} alt={MODE_LABELS[mode]} className="h-[24px] w-[24px] object-contain" />
-                    {loading && !r ? (
-                      <span className="h-3 w-12 animate-pulse rounded bg-gray-200" />
-                    ) : (
-                      <span className={`font-sans text-xs ${active ? 'font-bold text-[#09232D]' : 'font-medium text-gray-500'}`}>
-                        {r ? `${r.estimated ? '~' : ''}${formatDurationSeconds(r.duration)}` : '—'}
-                      </span>
-                    )}
-                  </span>
-                  <span className={`text-[11px] ${active ? 'text-[#1D7293]' : 'text-gray-400'}`}>
-                    {loading && !r ? '' : r ? formatDistanceMeters(r.distance) : 'No route'}
-                  </span>
+                  <img src={icon} alt="" className="h-[24px] w-[24px] object-contain" />
+                  {loading && !r ? (
+                    <span className="h-3 w-12 animate-pulse rounded bg-gray-200" />
+                  ) : (
+                    <span className={`font-sans text-xs ${active ? 'font-bold text-[#09232D]' : 'font-medium text-gray-500'}`}>
+                      {r ? `${r.estimated ? '~' : ''}${formatDurationSeconds(r.duration)}` : '—'}
+                    </span>
+                  )}
                   {active && <span className="absolute bottom-0 left-1/4 right-1/4 h-1 rounded-full bg-[#0091FF]" />}
                 </button>
               );

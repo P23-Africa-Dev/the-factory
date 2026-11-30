@@ -61,6 +61,9 @@ import type mapboxgl from 'mapbox-gl';
 import { useLocateMe } from '@/features/map/useLocateMe';
 import { flyToPoint, setAccuracyCircle } from '@/features/map/mapOverlays';
 import { RouteModesSheet, TripStartButtons } from '@/features/map/RouteModesSheet';
+import { TripNavigationOverlay } from '@/features/map/TripNavigationOverlay';
+import { useTripNavigation } from '@/features/map/useTripNavigation';
+import { useBottomNavVisibility } from '@/components/shared/BottomNavVisibility';
 import { YouAreHereChip } from '@/features/map/YouAreHereChip';
 import { SavePlaceMenu, type SavePlaceChoice } from '@/features/map/SavePlaceMenu';
 import { TeamTripsPanel } from '@/manager/features/field-activity/components/TeamTripsPanel';
@@ -640,23 +643,59 @@ function MapContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripDestination?.latitude, tripDestination?.longitude]);
 
+  // Own trip toward the place shown: Google Maps-style navigation view.
+  const tripNavActive =
+    fieldTrip.local != null &&
+    !teamTripShown &&
+    tripDestination != null &&
+    ownPlaceDestination != null &&
+    Math.abs(ownPlaceDestination.latitude - tripDestination.latitude) < 1e-5 &&
+    Math.abs(ownPlaceDestination.longitude - tripDestination.longitude) < 1e-5;
+  const navLng = managerGpsLocation?.coords.longitude ?? tripPosition?.[0] ?? null;
+  const navLat = managerGpsLocation?.coords.latitude ?? tripPosition?.[1] ?? null;
+  const navPosition = useMemo<[number, number] | null>(
+    () => (navLng != null && navLat != null ? [navLng, navLat] : null),
+    [navLng, navLat],
+  );
+  const tripNav = useTripNavigation({
+    active: tripNavActive,
+    position: tripNavActive ? navPosition : null,
+    accuracyM: managerGpsLocation?.coords.accuracy ?? null,
+    destination: tripNavActive && ownPlaceDestination ? [ownPlaceDestination.longitude, ownPlaceDestination.latitude] : null,
+    mode: transportMode,
+  });
+  const { hide: hideBottomNav, show: showBottomNav } = useBottomNavVisibility();
+  useEffect(() => {
+    if (!tripNavActive) return;
+    hideBottomNav();
+    void startWatching(() => {}).catch(() => {});
+    return () => showBottomNav();
+  }, [tripNavActive, hideBottomNav, showBottomNav, startWatching]);
+
   return (
     <div className="relative w-full h-dvh overflow-hidden bg-[#0A1D25] select-none font-sans">
       {/* Mapbox Canvas */}
       <MapboxMap
-        agentPosition={focusedMapPosition}
+        agentPosition={tripNavActive ? navPosition : focusedMapPosition}
         destinationPosition={
           customDestination ? [customDestination.longitude, customDestination.latitude] : null
         }
         traveledCoords={traveledRouteCoords}
-        remainingRouteCoords={plannedRouteCoords}
+        remainingRouteCoords={tripNavActive && tripNav.remainingCoords ? tripNav.remainingCoords : plannedRouteCoords}
         agentMarker={
-          // Own field trip: show "you" (avatar) at the live position.
-          onFieldTrip && !selectedAgent && !activeClockInPin && !selectedSavedLocation && tripPosition
-            ? { displayName: authUser?.name ?? 'You', avatarUrl: getSafeAvatarSrc(authUser?.avatar_url ?? null) }
-            : undefined
+          tripNavActive
+            ? {
+                displayName: authUser?.name ?? 'You',
+                avatarUrl: getSafeAvatarSrc(authUser?.avatar_url ?? null),
+                headingDegrees: managerGpsLocation?.coords.heading ?? null,
+                speedMps: managerGpsLocation?.coords.speed ?? null,
+              }
+            : // Own field trip: show "you" (avatar) at the live position.
+              onFieldTrip && !selectedAgent && !activeClockInPin && !selectedSavedLocation && tripPosition
+              ? { displayName: authUser?.name ?? 'You', avatarUrl: getSafeAvatarSrc(authUser?.avatar_url ?? null) }
+              : undefined
         }
-        mode="preview"
+        mode={tripNavActive ? 'navigation' : 'preview'}
         destinationMarkerKind={customDestination?.kind ?? 'place'}
         radiusMeters={customDestination?.radiusMeters ?? null}
         arrived={false}
@@ -682,7 +721,7 @@ function MapContent() {
       />
 
       {/* Right side: show my location + save a place */}
-      <div className="absolute right-4 bottom-[46%] z-20 flex flex-col items-end gap-3 pointer-events-none">
+      <div className={`absolute right-4 bottom-[46%] z-20 flex flex-col items-end gap-3 pointer-events-none ${tripNavActive ? 'hidden' : ''}`}>
         <button
           type="button"
           onClick={handleShowMyLocation}
@@ -704,10 +743,10 @@ function MapContent() {
         </button>
       </div>
 
-      {youChip && !selectedAgent && (
-        <div className="absolute inset-x-4 bottom-[46%] z-20 flex justify-start pointer-events-none">
+      {youChip && !selectedAgent && !tripNavActive && (
+        <div className="absolute inset-x-4 top-[180px] z-20 flex justify-center pointer-events-none">
           <YouAreHereChip
-            className="max-w-[calc(100%-72px)]"
+            className="w-full max-w-md"
             latitude={youChip.lat}
             longitude={youChip.lng}
             address={youChip.address}
@@ -739,7 +778,7 @@ function MapContent() {
       )}
 
       {/* Top Command Overlay */}
-      <div className="absolute top-0 left-0 right-0 z-20 pt-3 px-4 pointer-events-none flex flex-col gap-2.5">
+      <div className={`absolute top-0 left-0 right-0 z-20 pt-3 px-4 pointer-events-none flex flex-col gap-2.5 ${tripNavActive ? 'hidden' : ''}`}>
         {/* Connection / Live Relay Status */}
         <TrackingConnectionStatus className="pointer-events-auto self-center" />
 
@@ -951,9 +990,23 @@ function MapContent() {
         </div>
       )}
 
+      {/* Own trip toward a place: turn-by-turn view. */}
+      {tripNavActive && ownPlaceDestination && (
+        <TripNavigationOverlay
+          destinationName={ownPlaceDestination.name}
+          maneuver={tripNav.maneuver}
+          remaining={tripNav.remaining}
+          speedKmh={managerGpsLocation?.coords.speed != null && managerGpsLocation.coords.speed >= 0 ? managerGpsLocation.coords.speed * 3.6 : null}
+          rerouting={tripNav.rerouting}
+          ending={tripBusy || fieldTrip.local?.phase === 'ending'}
+          onEnd={handleEndTrip}
+          onOpenGoogleMaps={handleNavigatePlace}
+        />
+      )}
+
       {/* Fleet Command Bottom Sheet */}
       <MapBottomSheetDynamic
-        visible
+        visible={!tripNavActive}
         onSnapChange={setSheetSnapIndex}
       >
         <div className="px-4 pb-24 pt-1 text-[#09232D] font-sans">

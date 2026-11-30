@@ -1,9 +1,28 @@
 export type MapboxProfile = 'driving-traffic' | 'driving' | 'cycling' | 'walking';
 
+/** One turn-by-turn step (for the navigation banner). */
+export type RouteStep = {
+  /** "Turn right onto Allen Avenue". */
+  instruction: string;
+  /** turn, depart, arrive, roundabout, merge, fork, … */
+  type: string;
+  /** right, left, slight right, sharp left, straight, uturn, … */
+  modifier: string | null;
+  /** Where the maneuver happens [lng, lat]. */
+  location: [number, number];
+  /** Street the step continues on. */
+  name: string;
+  /** Length of this step (m) and its time (s). */
+  distance: number;
+  duration: number;
+};
+
 export type DirectionsResult = {
   coords: [number, number][];
   duration: number; // seconds (from Mapbox API)
   distance: number; // meters  (from Mapbox API)
+  /** Turn-by-turn steps (present when the API returned them). */
+  steps?: RouteStep[];
 };
 
 const DIRECTIONS_BASE = 'https://api.mapbox.com/directions/v5/mapbox';
@@ -49,7 +68,7 @@ export async function fetchDirectionsRoute(
       const url =
         `${DIRECTIONS_BASE}/${profile}/` +
         `${origin[0]},${origin[1]};${destination[0]},${destination[1]}` +
-        `?geometries=geojson&overview=full&access_token=${accessToken}`;
+        `?geometries=geojson&overview=full&steps=true&access_token=${accessToken}`;
 
       const res = await fetch(url);
       if (!res.ok) return null;
@@ -59,16 +78,38 @@ export async function fetchDirectionsRoute(
           duration?: number;
           distance?: number;
           geometry?: { coordinates?: [number, number][] };
+          legs?: Array<{
+            steps?: Array<{
+              distance?: number;
+              duration?: number;
+              name?: string;
+              maneuver?: { instruction?: string; type?: string; modifier?: string; location?: [number, number] };
+            }>;
+          }>;
         }>;
       };
 
       const route = data?.routes?.[0];
       if (!route?.geometry?.coordinates?.length) return null;
 
+      const steps: RouteStep[] = (route.legs ?? [])
+        .flatMap((leg) => leg.steps ?? [])
+        .filter((s) => Array.isArray(s.maneuver?.location))
+        .map((s) => ({
+          instruction: s.maneuver?.instruction ?? '',
+          type: s.maneuver?.type ?? 'turn',
+          modifier: s.maneuver?.modifier ?? null,
+          location: s.maneuver!.location as [number, number],
+          name: s.name ?? '',
+          distance: s.distance ?? 0,
+          duration: s.duration ?? 0,
+        }));
+
       const result: DirectionsResult = {
         coords: route.geometry.coordinates,
         duration: route.duration ?? 0,
         distance: route.distance ?? 0,
+        steps,
       };
 
       ROUTE_CACHE.set(key, { result, fetchedAt: Date.now() });

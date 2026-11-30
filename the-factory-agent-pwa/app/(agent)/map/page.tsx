@@ -74,6 +74,8 @@ import { useLocateMe } from '@/features/map/useLocateMe';
 import { flyToPoint, setAccuracyCircle } from '@/features/map/mapOverlays';
 import { RouteModesSheet, TripStartButtons } from '@/features/map/RouteModesSheet';
 import { YouAreHereChip } from '@/features/map/YouAreHereChip';
+import { TripNavigationOverlay } from '@/features/map/TripNavigationOverlay';
+import { useTripNavigation } from '@/features/map/useTripNavigation';
 import { SavePlaceMenu, type SavePlaceChoice } from '@/features/map/SavePlaceMenu';
 import {
   estimateRoute,
@@ -1952,6 +1954,20 @@ function MapContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripDestination?.latitude, tripDestination?.longitude]);
 
+  // On a trip toward the place shown: Google Maps-style navigation view.
+  const tripNavActive =
+    onFieldTripNow &&
+    phase !== 'activity_started' &&
+    tripDestination != null &&
+    placeDestination != null &&
+    Math.abs(placeDestination.latitude - tripDestination.latitude) < 1e-5 &&
+    Math.abs(placeDestination.longitude - tripDestination.longitude) < 1e-5;
+
+  // Follow the GPS closely while navigating (speed, heading, progress).
+  useEffect(() => {
+    if (tripNavActive && !isWatching) void startWatching(() => {}).catch(() => {});
+  }, [tripNavActive, isWatching, startWatching]);
+
   const handleCancelRoute = useCallback(() => {
     if (phase === 'activity_started') return;
     setSelectedDestination(null);
@@ -2067,26 +2083,42 @@ function MapContent() {
   const tripTrail = useFieldTripStore((s) => s.trail);
   const tripPosition = useFieldTripStore((s) => s.lastPosition);
   const showTripOnMap = onFieldTrip && !isNavigating;
+  // Navigating a trip: always the real GPS position (never a typed starting point).
+  const navLng = lastPosition?.coords.longitude ?? tripPosition?.[0] ?? null;
+  const navLat = lastPosition?.coords.latitude ?? tripPosition?.[1] ?? null;
   const agentLng = isNavigating
     ? liveTask?.lastPosition?.[0] ?? lastPosition?.coords.longitude ?? customOrigin?.longitude ?? null
-    : customOrigin?.longitude ?? (showTripOnMap ? tripPosition?.[0] : null) ?? lastPosition?.coords.longitude ?? located?.lng ?? null;
+    : tripNavActive
+      ? navLng
+      : customOrigin?.longitude ?? (showTripOnMap ? tripPosition?.[0] : null) ?? lastPosition?.coords.longitude ?? located?.lng ?? null;
   const agentLat = isNavigating
     ? liveTask?.lastPosition?.[1] ?? lastPosition?.coords.latitude ?? customOrigin?.latitude ?? null
-    : customOrigin?.latitude ?? (showTripOnMap ? tripPosition?.[1] : null) ?? lastPosition?.coords.latitude ?? located?.lat ?? null;
+    : tripNavActive
+      ? navLat
+      : customOrigin?.latitude ?? (showTripOnMap ? tripPosition?.[1] : null) ?? lastPosition?.coords.latitude ?? located?.lat ?? null;
   const agentPosition = useMemo<[number, number] | null>(
     () => (agentLng != null && agentLat != null ? [agentLng, agentLat] : null),
     [agentLng, agentLat],
   );
 
-  const mapMode = isNavigating ? 'navigation' as const : 'preview' as const;
+  const tripNav = useTripNavigation({
+    active: tripNavActive,
+    position: tripNavActive ? agentPosition : null,
+    accuracyM: lastPosition?.coords.accuracy ?? null,
+    destination: tripNavActive && placeDestination ? [placeDestination.longitude, placeDestination.latitude] : null,
+    mode: transportMode,
+  });
+
+  const mapMode = isNavigating || tripNavActive ? 'navigation' as const : 'preview' as const;
   const traveledCoords = useMemo(
     () => (showTripOnMap && tripTrail.length > 1 ? tripTrail : buildTraveledSegment(livePolyline)),
     [showTripOnMap, tripTrail, livePolyline],
   );
   const remainingRouteCoords = useMemo(() => {
+    if (tripNavActive && tripNav.remainingCoords) return tripNav.remainingCoords;
     if (!isNavigating) return plannedRoute;
     return agentPosition ? sliceRemainingRoute(plannedRoute, agentPosition) : plannedRoute;
-  }, [isNavigating, plannedRoute, agentPosition]);
+  }, [tripNavActive, tripNav.remainingCoords, isNavigating, plannedRoute, agentPosition]);
 
   // Use the API's accurate distance for the selected mode; fall back to haversine if not yet loaded
   const totalRouteDistanceM = useMemo(() => {
@@ -2208,7 +2240,7 @@ function MapContent() {
       )}
 
       {/* Top overlay: location card + arrival banner */}
-      {showMapChrome && (
+      {showMapChrome && !tripNavActive && (
         <div
           className={`relative z-10 flex flex-col w-full pt-[env(safe-area-inset-top,16px)] transition-all duration-300 ease-out ${
             isSheetCollapsed
@@ -2236,7 +2268,7 @@ function MapContent() {
       )}
 
       {/* Saved-location controls (hidden during active navigation) */}
-      {showMapChrome && phase !== 'activity_started' && (
+      {showMapChrome && phase !== 'activity_started' && !tripNavActive && (
         <div className="absolute right-4 bottom-[44%] z-20 flex flex-col gap-3 items-end pointer-events-none">
           {pinMode && (
             <div className="pointer-events-auto bg-[#09232D]/90 text-white text-xs font-semibold rounded-xl px-3 py-2 shadow-lg border border-white/10 max-w-[200px] text-right">
@@ -2286,9 +2318,9 @@ function MapContent() {
 
       {/* After "Show my location": where you are, with "Save this spot". */}
       {showMapChrome && youChip && phase !== 'activity_started' && !selectedDestination && (
-        <div className="absolute inset-x-4 bottom-[46%] z-20 flex justify-start pointer-events-none">
+        <div className="absolute inset-x-4 top-[calc(env(safe-area-inset-top,16px)+150px)] z-20 flex justify-center pointer-events-none">
           <YouAreHereChip
-            className="max-w-[calc(100%-72px)]"
+            className="w-full max-w-md"
             latitude={youChip.lat}
             longitude={youChip.lng}
             address={youChip.address}
@@ -2371,8 +2403,22 @@ function MapContent() {
         />
       )}
 
+      {/* Trip toward a place: turn-by-turn view instead of the planner. */}
+      {showMapChrome && tripNavActive && placeDestination && (
+        <TripNavigationOverlay
+          destinationName={placeDestination.name}
+          maneuver={tripNav.maneuver}
+          remaining={tripNav.remaining}
+          speedKmh={lastPosition?.coords.speed != null && lastPosition.coords.speed >= 0 ? lastPosition.coords.speed * 3.6 : null}
+          rerouting={tripNav.rerouting}
+          ending={tripBusy || fieldTrip.local?.phase === 'ending'}
+          onEnd={handleEndTrip}
+          onOpenGoogleMaps={handleNavigatePlace}
+        />
+      )}
+
       {/* Bottom draggable sheet */}
-      {showMapChrome && (
+      {showMapChrome && !tripNavActive && (
         <MapBottomSheetDynamic visible onSnapChange={handleSheetSnapChange}>
           {phase === 'activity_started' ? (
             <NavigationRideSheet
