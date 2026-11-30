@@ -64,11 +64,14 @@ export function TeamTripsPanel({
       running,
       stops: (detail.stops ?? []).map((s, i) => {
         const [lng, lat] = coordinatesOf(s) ?? [Number(s.longitude), Number(s.latitude)];
+        const label = s.lead_name || s.location_name || s.address || `Stop ${i + 1}`;
+        // Don't repeat the address when it is already the title.
+        const address = s.address && s.address !== label ? s.address : null;
         return {
           latitude: lat,
           longitude: lng,
-          label: s.lead_name || s.location_name || s.address || `Stop ${i + 1}`,
-          detail: [s.address, placeLine(s.address, s.place)].filter(Boolean).join(' · ') || null,
+          label,
+          detail: [address, placeLine(s.address, s.place)].filter(Boolean).join(' · ') || null,
         };
       }),
     });

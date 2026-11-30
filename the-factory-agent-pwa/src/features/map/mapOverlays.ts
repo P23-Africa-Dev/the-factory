@@ -14,9 +14,18 @@ export function circlePolygon(lng: number, lat: number, meters: number): GeoJSON
 
 const ACC = 'me-accuracy';
 
+/** False once the map was removed (its style is gone; getSource would throw). */
+export function isMapAlive(map: mapboxgl.Map): boolean {
+  try {
+    return Boolean((map as unknown as { style?: unknown }).style) && map.getStyle() != null;
+  } catch {
+    return false;
+  }
+}
+
 /** Shows (or clears with null) a soft blue circle for how precise the fix is. */
 export function setAccuracyCircle(map: mapboxgl.Map, at: { lng: number; lat: number; meters: number } | null): void {
-  if (!map.isStyleLoaded()) return;
+  if (!isMapAlive(map) || !map.isStyleLoaded()) return;
   const data: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
     features: at ? [circlePolygon(at.lng, at.lat, Math.max(8, Math.min(at.meters, 500)))] : [],
@@ -117,6 +126,9 @@ export function showTripOverlay(map: mapboxgl.Map, trip: TripOverlay | null, fit
 
   return () => {
     markers.forEach((m) => m.remove());
+    map.off('load', apply);
+    // Leaving the page removes the map before this runs: nothing left to clear.
+    if (!isMapAlive(map)) return;
     const src = map.getSource(TRIP) as mapboxgl.GeoJSONSource | undefined;
     src?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } });
   };
