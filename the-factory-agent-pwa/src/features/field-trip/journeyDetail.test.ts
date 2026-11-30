@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { coordinatesOf, journeySubtitle, journeyTitle, playbackIndex, type JourneyRouteDto } from './journeyDetail';
 
 describe('journey detail helpers', () => {
-  it('titles a field trip with its time range, and a running one "– now"', () => {
+  it('titles a field trip with its time range, and a running one "to now"', () => {
     const t = journeyTitle({ id: 1, date: '2026-11-26', distance_meters: 0, source: 'field_trip', started_at: '2026-11-26T09:05:00Z', ended_at: '2026-11-26T11:40:00Z' });
-    expect(t).toMatch(/^Field trip · .+ – .+$/);
-    expect(journeyTitle({ id: 1, date: null, distance_meters: 0, source: 'field_trip', started_at: '2026-11-26T09:05:00Z', ended_at: null })).toMatch(/– now$/);
+    expect(t).toMatch(/^Field trip · .+ to .+$/);
+    expect(journeyTitle({ id: 1, date: null, distance_meters: 0, source: 'field_trip', started_at: '2026-11-26T09:05:00Z', ended_at: null })).toMatch(/ to now$/);
     expect(journeyTitle({ id: 2, date: '2026-11-20', distance_meters: 0, source: 'attendance' })).toBe('2026-11-20');
   });
 

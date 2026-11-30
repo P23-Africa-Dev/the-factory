@@ -458,7 +458,7 @@ export function TaskDetailModal({ isOpen, onClose, task, status, onToggleSubtask
         // onError/onStopped fall back to the provider's visible toasts.
       });
       if (res.data.arrived) {
-        toast.success("Task started — you're already at the destination!");
+        toast.success("Task started. You're already at the destination!");
       } else {
         toast.success('Tracking started.');
       }

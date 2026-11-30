@@ -388,7 +388,7 @@ export default function AttendanceListPage() {
             {totalPages > 1 && (
               <div className="shrink-0 flex items-center justify-between mt-4 pt-5 border-t border-gray-100">
                 <p className="text-[12px] text-gray-400">
-                  Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, pagination?.total ?? allRecords.length)} of {pagination?.total ?? allRecords.length}
+                  Showing {(currentPage - 1) * PAGE_SIZE + 1} to {Math.min(currentPage * PAGE_SIZE, pagination?.total ?? allRecords.length)} of {pagination?.total ?? allRecords.length}
                 </p>
                 <div className="flex items-center gap-1">
                   <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}

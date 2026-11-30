@@ -848,7 +848,7 @@ class EmailInferenceService
             . "Request: {$request}\n"
             . $contextBlock
             . "Respond ONLY with valid JSON: {\"subject\":\"...\",\"body_text\":\"...\"}. "
-            . "body_text must be the email body only — never include Subject/To/From headers. "
+            . "body_text must be the email body only. Never include Subject/To/From headers. "
             . "Sign with the sender name. Do not use placeholder tokens like [Your Name].";
 
         $systemPrompt = 'You write polished CRM business emails. Respond ONLY with valid JSON containing subject and body_text. Never invent unrelated topics from old chat history.';

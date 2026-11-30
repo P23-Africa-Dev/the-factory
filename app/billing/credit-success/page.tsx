@@ -44,7 +44,7 @@ function CreditSuccessInner() {
           window.setTimeout(poll, 1800);
         } else {
           setMessage(
-            "Payment received. Your credits will appear shortly — you can safely return to settings.",
+            "Payment received. Your credits will appear shortly. You can safely return to settings.",
           );
           setDone(true);
         }

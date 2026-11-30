@@ -481,7 +481,7 @@ final class ElyOperationsToolCatalog
                 function (ToolContext $c, array $a): ToolResult {
                     $this->attendanceSettings->upsert($c->user, [...$a, 'company_id' => $c->companyId]);
 
-                    return new ToolResult("Working hours set to {$a['opening_time']}–{$a['closing_time']}.", $a, ['attendance.settings.update']);
+                    return new ToolResult("Working hours set to {$a['opening_time']} to {$a['closing_time']}.", $a, ['attendance.settings.update']);
                 }),
             $this->tool('drive.share_file', 'Share a Drive file with specific team members, or with everyone. Replaces the current sharing. Needs confirmation.',
                 S::object(['file_id' => S::int(), 'user_ids' => S::intList(), 'share_with_all' => ['type' => 'boolean']], ['file_id']),

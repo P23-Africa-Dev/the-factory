@@ -271,7 +271,7 @@ function QuickRecordCard({ tripId, stopId, onDismiss }: { tripId: number; stopId
             </button>
           </div>
           <button type="button" onClick={() => onDismiss(true)} className="mt-2 h-9 w-full text-[12px] text-white/55">
-            Later — I&apos;ll record it when I end the trip
+            Later. I&apos;ll record it when I end the trip
           </button>
         </div>
       </div>

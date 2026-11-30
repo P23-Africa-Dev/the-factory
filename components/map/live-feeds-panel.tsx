@@ -154,7 +154,7 @@ function FieldTripFeedCard({
           </div>
           <p className={`text-[12px] truncate mt-0.5 flex items-center gap-1 ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
             <MapPin size={11} className="shrink-0" />
-            {isSelected ? (isFollowing ? "Following on map" : "Selected — tap to follow") : "On field trip"}
+            {isSelected ? (isFollowing ? "Following on map" : "Selected. Tap to follow") : "On field trip"}
           </p>
           <p className={`text-[10px] mt-1 ${isSelected ? "text-slate-300" : "text-slate-500"}`}>
             {fieldTripSummary(agent, nowMs)}

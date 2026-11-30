@@ -180,7 +180,7 @@ export function TripReviewScreen({
           {trip && (
             <p className="truncate text-[11px] text-white/55">
               {trip.started_at ? new Date(trip.started_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''}
-              {trip.ended_at ? ` – ${new Date(trip.ended_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ' – now'} ·{' '}
+              {trip.ended_at ? ` to ${new Date(trip.ended_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ' to now'} ·{' '}
               {formatDistance(trip.distance_meters)} · {plural(total, 'stop')}
             </p>
           )}

@@ -170,7 +170,7 @@ export function MeetingWidget({ onCreateMeeting }: MeetingWidgetProps): React.Re
                   {meeting.title}
                 </h5>
                 <span className="text-[10px] text-white/50 block mt-1">
-                  {formatWidgetTime(meeting.startAt)} – {formatWidgetTime(meeting.endAt)}
+                  {formatWidgetTime(meeting.startAt)} to {formatWidgetTime(meeting.endAt)}
                 </span>
               </div>
               <MeetingStatusBadge status={meeting.status} />

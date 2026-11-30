@@ -218,7 +218,7 @@ TXT;
         $unrecorded = count(array_filter($stops, static fn ($s): bool => ! empty($s['not_recorded'])));
 
         $summary = sprintf(
-            '%s made %d %s on this trip (%s–%s, %s km), including %d %s.',
+            '%s made %d %s on this trip (%s to %s, %s km), including %d %s.',
             $facts['person'] ?? 'The field worker',
             count($stops),
             count($stops) === 1 ? 'stop' : 'stops',

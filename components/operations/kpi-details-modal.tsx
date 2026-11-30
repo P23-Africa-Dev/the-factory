@@ -79,7 +79,7 @@ export function KpiDetailsModal({ kpi, onClose, onEdit }: KpiDetailsModalProps) 
               <section>
                 <h3 className="text-[15px] font-bold text-dash-dark mb-1.5">Timeline</h3>
                 <p className="text-[14px] text-gray-400">
-                  {kpi.start_date} — {kpi.end_date}
+                  {kpi.start_date} to {kpi.end_date}
                 </p>
               </section>
 

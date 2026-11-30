@@ -1383,7 +1383,7 @@ export function MapboxMapView({ compact = false, providerState }: MapViewProps &
       if (showTrajectory) {
         if (!existingOriginMarker) {
           const el = createStaticMarkerElement('origin');
-          el.title = `Origin - ${task.agentName || `Task ${task.taskId}`}`;
+          el.title = `Origin: ${task.agentName || `Task ${task.taskId}`}`;
           const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
             .setLngLat(originPoint)
             .addTo(map);
@@ -1417,12 +1417,12 @@ export function MapboxMapView({ compact = false, providerState }: MapViewProps &
               buildDestinationPopupHtml({
                 title:
                   markerKind === 'destination'
-                    ? `Destination - ${task.agentName || `Task ${task.taskId}`}`
+                    ? `Destination: ${task.agentName || `Task ${task.taskId}`}`
                     : markerKind === 'near'
-                      ? `Near destination - ${task.agentName || `Task ${task.taskId}`}`
+                      ? `Near destination: ${task.agentName || `Task ${task.taskId}`}`
                       : markerKind === 'arrived'
-                        ? `Arrival reached - ${task.agentName || `Task ${task.taskId}`}`
-                        : `Completed - ${task.agentName || `Task ${task.taskId}`}`,
+                        ? `Arrival reached: ${task.agentName || `Task ${task.taskId}`}`
+                        : `Completed: ${task.agentName || `Task ${task.taskId}`}`,
                 location: task.taskAddress || task.taskTitle || 'No location details',
                 statusLabel: getStatusLabel(task.status),
               })
@@ -1444,12 +1444,12 @@ export function MapboxMapView({ compact = false, providerState }: MapViewProps &
                 buildDestinationPopupHtml({
                   title:
                     markerKind === 'destination'
-                      ? `Destination - ${task.agentName || `Task ${task.taskId}`}`
+                      ? `Destination: ${task.agentName || `Task ${task.taskId}`}`
                       : markerKind === 'near'
-                        ? `Near destination - ${task.agentName || `Task ${task.taskId}`}`
+                        ? `Near destination: ${task.agentName || `Task ${task.taskId}`}`
                         : markerKind === 'arrived'
-                          ? `Arrival reached - ${task.agentName || `Task ${task.taskId}`}`
-                          : `Completed - ${task.agentName || `Task ${task.taskId}`}`,
+                          ? `Arrival reached: ${task.agentName || `Task ${task.taskId}`}`
+                          : `Completed: ${task.agentName || `Task ${task.taskId}`}`,
                   location: task.taskAddress || task.taskTitle || 'No location details',
                   statusLabel: getStatusLabel(task.status),
                 })
@@ -2212,7 +2212,7 @@ export function MapboxMapView({ compact = false, providerState }: MapViewProps &
                   }`}
               >
                 <LocateFixed size={14} />
-                {isFollowing ? 'Following — tap to stop' : 'Follow agent'}
+                {isFollowing ? 'Following. Tap to stop' : 'Follow agent'}
               </button>
             </div>
           </div>
@@ -2979,7 +2979,7 @@ function GoogleMapView({ compact = false, providerState }: MapViewProps & { prov
         const marker = new google.maps.Marker({
           map,
           position: { lat: current[1], lng: current[0] },
-          title: `${task.agentName || `Task ${task.taskId}`} - ${getStatusLabel(task.status)}`,
+          title: `${task.agentName || `Task ${task.taskId}`}: ${getStatusLabel(task.status)}`,
           label: {
             text: initials,
             color: '#FFFFFF',
@@ -3041,7 +3041,7 @@ function GoogleMapView({ compact = false, providerState }: MapViewProps & { prov
           const marker = new google.maps.Marker({
             map,
             position: destinationPoint,
-            title: `Destination - ${task.agentName || `Task ${task.taskId}`}`,
+            title: `Destination: ${task.agentName || `Task ${task.taskId}`}`,
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
               scale: 8,
@@ -3474,7 +3474,7 @@ function GoogleMapView({ compact = false, providerState }: MapViewProps & { prov
               }`}
           >
             <LocateFixed size={16} />
-            {isFollowing ? `Following ${followedTask.agentName || 'agent'} — Stop` : 'Follow agent'}
+            {isFollowing ? `Following ${followedTask.agentName || 'agent'} · Stop` : 'Follow agent'}
           </button>
         )}
         <button

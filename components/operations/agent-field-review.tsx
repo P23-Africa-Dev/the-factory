@@ -153,7 +153,7 @@ function DayBreakdown() {
       label: "Session",
       value:
         session.started_at && session.ended_at
-          ? `${format(parseISO(session.started_at), "h:mma")} – ${format(parseISO(session.ended_at), "h:mma")}`
+          ? `${format(parseISO(session.started_at), "h:mma")} to ${format(parseISO(session.ended_at), "h:mma")}`
           : session.started_at
           ? `Since ${format(parseISO(session.started_at), "h:mma")}`
           : "—",

@@ -623,7 +623,7 @@ function OriginSearch({
             </div>
             <div className="flex-1 min-w-0 leading-tight">
               <p className="text-sm font-semibold text-white">Use my current location</p>
-              <p className="text-[10px] text-gray-400 truncate mt-1">GPS — Your Location</p>
+              <p className="text-[10px] text-gray-400 truncate mt-1">GPS · Your Location</p>
             </div>
           </div>
           {results.length > 0 ? (

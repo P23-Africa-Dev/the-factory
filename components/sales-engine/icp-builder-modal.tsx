@@ -1183,7 +1183,7 @@ export function IcpBuilderModal({
               {strengthenPreview && (
                 <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50/70 p-3">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-800">
-                    Strengthened ICP — accept to apply
+                    Strengthened ICP. Accept to apply
                   </p>
                   <p className="mt-1.5 text-[12px] leading-snug text-[#09232D]">
                     {strengthenPreview.brief}
@@ -1292,7 +1292,7 @@ export function IcpBuilderModal({
                       </span>
                     </label>
                     <p className="mb-1.5 text-[11px] leading-snug text-gray-500">
-                      Describe what you&apos;re looking for — customers, suppliers, partners or investors — not what your company does.
+                      Describe what you&apos;re looking for (customers, suppliers, partners or investors), not what your company does.
                     </p>
                     <input
                       type="text"
@@ -1833,7 +1833,7 @@ export function IcpBuilderModal({
                       })}
                     </p>
                     <p className="mt-2 text-[10px] leading-snug text-gray-500">
-                      Tip: describe exactly what you&apos;re looking for (customers, suppliers, partners or investors) and anything to exclude — that text drives every search.
+                      Tip: describe exactly what you&apos;re looking for (customers, suppliers, partners or investors) and anything to exclude. That text drives every search.
                     </p>
                   </div>
                 </div>

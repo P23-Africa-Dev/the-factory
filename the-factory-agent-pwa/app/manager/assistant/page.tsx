@@ -44,6 +44,8 @@ import { ChatSwitcher } from '@/components/ely/ChatSwitcher';
 import { ForecastView } from '@/manager/features/assistant/ForecastView';
 import { ELY_INPUT_PLACEHOLDER, ELY_INTRO, ELY_NAME, ELY_TYPING_LABEL } from '@/lib/ely-brand';
 import { toast } from '@/lib/toast';
+import { ElyRichText } from '@/components/shared/ElyRichText';
+import { elyPlainText } from '@/lib/ely/richText';
 import { showApiErrorToast } from '@/lib/api/errors';
 
 type LocalAction = 'liked' | 'disliked' | null;
@@ -52,25 +54,6 @@ type LocalAction = 'liked' | 'disliked' | null;
 function asDailyPlanPayload(payload: Record<string, unknown> | null | undefined): DailyPlanPayload | null {
   if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return null;
   return payload as unknown as DailyPlanPayload;
-}
-
-function ParsedHtmlText({ text }: { text: string }): React.ReactNode {
-  const parts = text.split(/(<u>.*?<\/u>)/g);
-  return (
-    <span className="whitespace-pre-line leading-relaxed text-xs sm:text-sm">
-      {parts.map((part, index) => {
-        if (part.startsWith('<u>') && part.endsWith('</u>')) {
-          const innerText = part.slice(3, -4);
-          return (
-            <u key={index} className="underline font-semibold text-[#D0E2E3]">
-              {innerText}
-            </u>
-          );
-        }
-        return <React.Fragment key={index}>{part}</React.Fragment>;
-      })}
-    </span>
-  );
 }
 
 export default function AiAssistantPage() {
@@ -280,7 +263,7 @@ export default function AiAssistantPage() {
   };
 
   const handleCopy = (content: string) => {
-    const plainText = content.replace(/<[^>]*>?/gm, '');
+    const plainText = elyPlainText(content);
     navigator.clipboard.writeText(plainText);
     toast.success('Copied to clipboard');
   };
@@ -329,7 +312,7 @@ export default function AiAssistantPage() {
       <div key={msg.id} className="flex flex-col items-start">
         <div className="max-w-[88%] flex flex-col gap-2">
           <div className="bg-gradient-to-b from-[#333] to-[#16384B] border border-white/10 rounded-[24px] rounded-tl-none p-5 shadow-lg relative">
-            <ParsedHtmlText text={msg.content} />
+            <ElyRichText text={msg.content} className="text-xs leading-relaxed sm:text-sm" />
             <ActionReceipts
               receipts={receiptsFromPayload(msg.payload)}
               area="manager"

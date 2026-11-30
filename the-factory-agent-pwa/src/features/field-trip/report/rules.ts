@@ -70,7 +70,7 @@ export function stopWindow(
     iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '…';
   const live = !stop.departed_at && now && stop.arrived_at ? (now - Date.parse(stop.arrived_at)) / 1000 : 0;
   const minutes = Math.max(1, Math.round(Math.max(stop.duration_seconds || 0, live) / 60));
-  return `${t(stop.arrived_at)} – ${stop.departed_at ? t(stop.departed_at) : 'now'} · ${minutes} min`;
+  return `${t(stop.arrived_at)} to ${stop.departed_at ? t(stop.departed_at) : 'now'} · ${minutes} min`;
 }
 
 export function stopTitle(stop: ReportStop, index: number): string {

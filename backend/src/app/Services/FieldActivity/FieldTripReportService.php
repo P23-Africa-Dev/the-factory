@@ -158,7 +158,7 @@ class FieldTripReportService
             throw ValidationException::withMessages(['departed_at' => ['The leaving time must be after the arrival time.']]);
         }
         if ($arrived->lt($tripStart->copy()->subSeconds($slack)) || $departed->gt($tripEnd->copy()->addSeconds($slack))) {
-            throw ValidationException::withMessages(['arrived_at' => ['The stop must be within the trip ('.$tripStart->format('H:i').' – '.$tripEnd->format('H:i').').']]);
+            throw ValidationException::withMessages(['arrived_at' => ['The stop must be within the trip ('.$tripStart->format('H:i').' to '.$tripEnd->format('H:i').').']]);
         }
 
         $offRoute = $this->distanceFromRoute($trip, $lat, $lng) > self::OFF_ROUTE_METERS;

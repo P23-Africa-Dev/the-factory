@@ -614,7 +614,7 @@ export function ImportLeadsWizard({
                             {fileName && (
                                 <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-[12px] text-gray-600">
                                     <FileText size={13} />
-                                    {fileName} — {rawRows.length} row{rawRows.length === 1 ? "" : "s"}
+                                    {fileName} · {rawRows.length} row{rawRows.length === 1 ? "" : "s"}
                                 </div>
                             )}
                             {skippedColumns.length > 0 && (
@@ -923,7 +923,7 @@ export function ImportLeadsWizard({
                                     <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                                     <span>
                                         Fields that need fixing are outlined in red with the reason underneath. Correct them, then
-                                        retry — rows already imported will not be duplicated.
+                                        retry. Rows already imported will not be duplicated.
                                         {rowsStillNeedingFixes > 0 && (
                                             <strong className="font-semibold"> {rowsStillNeedingFixes} {rowsStillNeedingFixes === 1 ? "row still needs" : "rows still need"} changes.</strong>
                                         )}

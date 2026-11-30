@@ -229,7 +229,7 @@ export function EditKpiModal({ kpi, onClose }: EditKpiModalProps) {
               <FileText size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
               <input
                 type="text"
-                placeholder="e.g. New Retailer Acquisition – August"
+                placeholder="e.g. New Retailer Acquisition, August"
                 value={form.name}
                 onChange={(e) => set("name", e.target.value)}
                 className={`${BASE_INPUT} py-2.5 pl-9 pr-4 ${errors.name ? "border-red-300" : "border-gray-200 focus:border-[#094B5C]"}`}

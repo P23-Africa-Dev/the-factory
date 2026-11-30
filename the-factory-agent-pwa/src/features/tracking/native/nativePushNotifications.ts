@@ -133,14 +133,14 @@ export async function registerNativePush(): Promise<boolean> {
     const firebaseReady = await isFirebaseReadyOnDevice();
     if (!firebaseReady && !isFcmPushEnvEnabled()) {
       console.info(
-        '[Push][FCM] Skipped — Firebase is not initialized. Add android/app/google-services.json, rebuild the APK, set backend FCM_SERVER_KEY, and redeploy the PWA.',
+        '[Push][FCM] Skipped: Firebase is not initialized. Add android/app/google-services.json, rebuild the APK, set backend FCM_SERVER_KEY, and redeploy the PWA.',
       );
       return false;
     }
 
     if (!firebaseReady) {
       console.warn(
-        '[Push][FCM] NEXT_PUBLIC_ENABLE_FCM_PUSH=true but Firebase is not ready — refusing register() to avoid a native crash.',
+        '[Push][FCM] NEXT_PUBLIC_ENABLE_FCM_PUSH=true but Firebase is not ready. Refusing register() to avoid a native crash.',
       );
       return false;
     }

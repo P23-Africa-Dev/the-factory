@@ -136,7 +136,7 @@ export function AgentList({
         <p className="text-[12px] text-gray-400">
           {totalItems === 0
             ? "Showing 0 of 0"
-            : `Showing ${(currentPage - 1) * pageSize + 1}–${Math.min((currentPage - 1) * pageSize + paginated.length, totalItems)} of ${totalItems}`}
+            : `Showing ${(currentPage - 1) * pageSize + 1} to ${Math.min((currentPage - 1) * pageSize + paginated.length, totalItems)} of ${totalItems}`}
         </p>
         <div className="flex items-center gap-1">
           <button

@@ -468,7 +468,7 @@ function SupervisorJourneyContent() {
                     <span>
                       {from === to
                         ? format(parse(from, "yyyy-MM-dd", new Date()), "d MMM yyyy")
-                        : `${format(parse(from, "yyyy-MM-dd", new Date()), "d MMM")} – ${format(parse(to, "yyyy-MM-dd", new Date()), "d MMM yyyy")}`}
+                        : `${format(parse(from, "yyyy-MM-dd", new Date()), "d MMM")} to ${format(parse(to, "yyyy-MM-dd", new Date()), "d MMM yyyy")}`}
                     </span>
                   </div>
                 </div>

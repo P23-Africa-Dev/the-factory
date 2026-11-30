@@ -188,7 +188,7 @@ export function CompleteRequirementsSheet({
         const summary = summarizeTaskRoute(route);
         toast.success('Task completed', formatTripSummaryToast(summary, 'completed'));
       } catch {
-        toast.success('Task completed', 'Great work — tracking has stopped.');
+        toast.success('Task completed', 'Great work. Tracking has stopped.');
       }
       onDone();
     } catch (err: unknown) {

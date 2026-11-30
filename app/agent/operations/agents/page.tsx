@@ -461,7 +461,7 @@ export default function AllAgentsPage() {
             {totalPages > 1 && (
               <div className="flex items-center justify-between mt-6 pt-5 border-t border-gray-100">
                 <p className="text-[12px] text-gray-400">
-                  Showing {((currentPage - 1) * PAGE_SIZE) + 1}–{Math.min(currentPage * PAGE_SIZE, pagination?.total ?? filtered.length)} of {pagination?.total ?? filtered.length}
+                  Showing {((currentPage - 1) * PAGE_SIZE) + 1} to {Math.min(currentPage * PAGE_SIZE, pagination?.total ?? filtered.length)} of {pagination?.total ?? filtered.length}
                 </p>
                 <div className="flex items-center gap-1">
                   <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}

@@ -64,7 +64,7 @@ export async function fetchDirectionsRoute(
 
       const res = await fetch(url);
       if (!res.ok) {
-        console.warn(`[directions] HTTP ${res.status} — profile: ${profile}`);
+        console.warn(`[directions] HTTP ${res.status}, profile: ${profile}`);
         return null;
       }
 

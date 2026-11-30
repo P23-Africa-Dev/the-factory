@@ -122,7 +122,7 @@ export function PayrollList({
           <p className="text-[12px] text-gray-400">
             {source.length === 0
               ? "Showing 0 of 0"
-              : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, source.length)} of ${source.length}`}
+              : `Showing ${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(currentPage * PAGE_SIZE, source.length)} of ${source.length}`}
           </p>
           <div className="flex items-center gap-1">
             <button

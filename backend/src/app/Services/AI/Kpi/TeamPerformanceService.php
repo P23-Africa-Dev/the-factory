@@ -177,7 +177,7 @@ class TeamPerformanceService
 
         $parts = [
             sprintf(
-                'Top performer: %s — %d completed tasks, %d leads won, %d attendance days in the last %d days.',
+                'Top performer: %s, %d completed tasks, %d leads won, %d attendance days in the last %d days.',
                 $top['agent_name'],
                 (int) ($topMetrics['completed_tasks'] ?? 0),
                 (int) ($topMetrics['leads_won'] ?? 0),
@@ -185,7 +185,7 @@ class TeamPerformanceService
                 $days,
             ),
             sprintf(
-                'Needs the most support: %s — %d completed tasks, %d leads won, %d attendance days in the same period.',
+                'Needs the most support: %s, %d completed tasks, %d leads won, %d attendance days in the same period.',
                 $lowest['agent_name'],
                 (int) ($lowMetrics['completed_tasks'] ?? 0),
                 (int) ($lowMetrics['leads_won'] ?? 0),

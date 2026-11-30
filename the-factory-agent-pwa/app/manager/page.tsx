@@ -1,5 +1,6 @@
 'use client';
 
+import { ElyRichText } from '@/components/shared/ElyRichText';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -613,7 +614,7 @@ export default function ManagerHomeScreen() {
                   {pendingReassignmentsCount === 1 ? '' : 's'}
                 </p>
                 <p className="text-[10px] text-white/65">
-                  Agents requested task reassignment — tap to review &amp; approve
+                  Agents requested task reassignment. Tap to review &amp; approve
                 </p>
               </div>
             </div>
@@ -1038,9 +1039,7 @@ export default function ManagerHomeScreen() {
                   )}
 
                   {!planLoading && !planError && planSummaryText && (
-                    <p className="text-xs text-white/80 leading-relaxed whitespace-pre-wrap mb-2">
-                      {planSummaryText}
-                    </p>
+                    <ElyRichText text={planSummaryText} className="mb-2 text-xs leading-relaxed text-white/80" />
                   )}
 
                   {!planLoading && planPayload && (
@@ -1189,7 +1188,7 @@ export default function ManagerHomeScreen() {
                           const s = parseISO(m.startAt);
                           const e = parseISO(m.endAt);
                           if (isValid(s) && isValid(e)) {
-                            timeLabel = `${format(s, 'h:mm a')} – ${format(e, 'h:mm a')}`;
+                            timeLabel = `${format(s, 'h:mm a')} to ${format(e, 'h:mm a')}`;
                           }
                         } catch {
                           // ignore

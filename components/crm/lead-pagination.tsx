@@ -32,7 +32,7 @@ export function LeadPagination({
       <span className="text-[12px] text-gray-400">
         {range.total === 0
           ? "No leads found"
-          : `Showing ${range.from.toLocaleString()}–${range.to.toLocaleString()} of ${range.total.toLocaleString()} leads`}
+          : `Showing ${range.from.toLocaleString()} to ${range.to.toLocaleString()} of ${range.total.toLocaleString()} leads`}
       </span>
 
       {lastPage > 1 && (

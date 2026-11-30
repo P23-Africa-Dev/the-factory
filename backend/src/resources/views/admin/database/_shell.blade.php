@@ -4,7 +4,7 @@
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-shield-exclamation" style="font-size:1.1rem;color:var(--danger, #dc2626)"></i>
             <div>
-                <strong style="font-size:.85rem;color:var(--danger, #dc2626)">Sensitive Environment - Manage Database</strong>
+                <strong style="font-size:.85rem;color:var(--danger, #dc2626)">Sensitive Environment: Manage Database</strong>
                 <div style="font-size:.72rem;color:var(--text-muted)">
                     Every action here is audit logged. Sensitive tables are marked in red.
                 </div>

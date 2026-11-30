@@ -262,7 +262,7 @@ export default function AgentDashboardPage() {
     }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      toast.error("You're offline — place search needs a connection.");
+      toast.error("You're offline. Place search needs a connection.");
       setIsSearchingPlaces(false);
       return;
     }
@@ -304,7 +304,7 @@ export default function AgentDashboardPage() {
       } else {
         setLocationResults([]);
         if (query.trim().length >= 2) {
-          toast.error('No places found — try a fuller address.');
+          toast.error('No places found. Try a fuller address.');
         }
       }
     } catch (error) {

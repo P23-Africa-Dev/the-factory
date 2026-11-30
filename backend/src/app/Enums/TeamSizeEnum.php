@@ -20,10 +20,10 @@ enum TeamSizeEnum: string
     {
         return match ($this) {
             self::SOLO => 'Just me',
-            self::SMALL => '2–10 people',
-            self::MEDIUM => '11–50 people',
-            self::LARGE => '51–200 people',
-            self::ENTERPRISE => '201–500 people',
+            self::SMALL => '2 to 10 people',
+            self::MEDIUM => '11 to 50 people',
+            self::LARGE => '51 to 200 people',
+            self::ENTERPRISE => '201 to 500 people',
             self::EXTRA_LARGE => '500+ people',
         };
     }

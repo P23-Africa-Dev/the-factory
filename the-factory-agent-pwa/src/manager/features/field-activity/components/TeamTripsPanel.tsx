@@ -145,7 +145,7 @@ export function TeamTripsPanel({
                     {t.destination?.name ? `Trip to ${t.destination.name}` : `${dayLabel(t.started_at ?? t.clock_in_at)} trip`}
                   </span>
                   <span className="block truncate text-[10px] text-white/55">
-                    {dayLabel(t.started_at ?? t.clock_in_at)} {timeLabel(t.started_at ?? t.clock_in_at)}–{timeLabel(t.ended_at ?? t.clock_out_at)} ·{' '}
+                    {dayLabel(t.started_at ?? t.clock_in_at)} {timeLabel(t.started_at ?? t.clock_in_at)} to {timeLabel(t.ended_at ?? t.clock_out_at)} ·{' '}
                     {formatDistanceMeters(t.distance_meters)} · {t.stop_count} stops
                     {t.report_status === 'due' ? ' · report due' : t.report_status === 'submitted' ? ' · report in' : ''}
                   </span>

@@ -108,7 +108,7 @@ final class CurrencyCatalog
                 'code' => $code,
                 'name' => (string) $meta['name'],
                 'symbol' => (string) $meta['symbol'],
-                'label' => sprintf('%s - %s', $code, (string) $meta['name']),
+                'label' => sprintf('%s (%s)', $code, (string) $meta['name']),
             ];
         }
 

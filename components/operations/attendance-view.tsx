@@ -890,7 +890,7 @@ export function AttendanceView({ basePath }: { basePath: string }) {
             <div className="shrink-0 flex items-center justify-between pt-5 mt-4 border-t border-gray-100">
               <p className="text-[12px] text-gray-400">
                 Showing{" "}
-                {paginated.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–
+                {paginated.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1} to{' '}
                 {Math.min(currentPage * PAGE_SIZE, pagination?.total ?? paginated.length)} of {pagination?.total ?? paginated.length}
               </p>
               <div className="flex items-center gap-1">

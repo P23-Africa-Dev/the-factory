@@ -313,7 +313,7 @@ class ReadToolRegistry
             : 'no location on file';
 
         return sprintf(
-            '%d. %s — %s — Status: %s, Priority: %s, Assigned: %s',
+            '%d. %s · %s · Status: %s, Priority: %s, Assigned: %s',
             $index + 1,
             (string) ($lead['name'] ?? 'Lead'),
             $location,
@@ -730,7 +730,7 @@ class ReadToolRegistry
                         ? (string) $item['created_by_name']
                         : 'Unknown';
 
-                    return sprintf('%s — assignee: %s, created by: %s', $title, $assignee, $creator);
+                    return sprintf('%s (assignee: %s, created by: %s)', $title, $assignee, $creator);
                 })
                 ->values()
                 ->all();
@@ -1819,7 +1819,7 @@ class ReadToolRegistry
             if ($timeline !== []) {
                 $summary .= "\nTimeline:";
                 foreach (array_slice($timeline, 0, 12) as $entry) {
-                    $summary .= "\n- {$entry['arrival']} — {$entry['location']}"
+                    $summary .= "\n- {$entry['arrival']}: {$entry['location']}"
                         . (isset($entry['duration']) ? ", stayed {$entry['duration']}" : '')
                         . (isset($entry['departure']) && $entry['departure'] ? ", left {$entry['departure']}" : '');
                 }
@@ -1960,7 +1960,7 @@ class ReadToolRegistry
             foreach ($locations as $index => $item) {
                 $line = ($index + 1) . '. ' . $item['name'];
                 if (! empty($item['address'])) {
-                    $line .= ' — ' . $item['address'];
+                    $line .= ', ' . $item['address'];
                 }
                 if (! empty($item['added_by'])) {
                     $line .= ' (added by ' . $item['added_by'];

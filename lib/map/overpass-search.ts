@@ -59,7 +59,7 @@ export function isBboxTooLarge(bbox: [number, number, number, number]): boolean 
 }
 
 export const BBOX_TOO_LARGE_MSG =
-  'Area too large. Try a more specific place — a district, neighbourhood, or street.';
+  'Area too large. Try a more specific place: a district, neighbourhood, or street.';
 
 export async function fetchBusinessesInBbox(
   bbox: [number, number, number, number],

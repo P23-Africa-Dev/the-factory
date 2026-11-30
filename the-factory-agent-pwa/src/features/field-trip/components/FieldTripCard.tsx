@@ -40,7 +40,7 @@ const GPS_LABEL = {
   waiting: 'Waiting for GPS…',
   good: 'GPS good',
   weak: 'GPS weak',
-  lost: 'GPS lost — keep the app open',
+  lost: 'GPS lost. Keep the app open',
 } as const;
 
 function useOnline(): boolean {

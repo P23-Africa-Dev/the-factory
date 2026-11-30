@@ -37,7 +37,7 @@ export function DriveSettingsPanel() {
             </div>
             <p className="text-[12px] text-gray-400 mt-2">
               {formatDriveBytes(usage.remaining_bytes)} remaining
-              {isManagement ? " — quota follows your billing plan." : ""}
+              {isManagement ? ". Quota follows your billing plan." : ""}
             </p>
           </div>
         ) : null}

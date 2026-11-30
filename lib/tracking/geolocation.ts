@@ -46,11 +46,11 @@ function geolocationErrorDetails(err: GeolocationPositionError) {
 export async function requestLocationPermission(): Promise<PermissionState> {
   console.log(LOG, "requestLocationPermission() called");
   if (typeof navigator === "undefined") {
-    console.warn(LOG, "navigator undefined — returning denied");
+    console.warn(LOG, "navigator undefined: returning denied");
     return "denied";
   }
   if (!navigator.permissions) {
-    console.log(LOG, "Permissions API unavailable — treating as prompt (Safari fallback)");
+    console.log(LOG, "Permissions API unavailable: treating as prompt (Safari fallback)");
     return "prompt";
   }
   try {
@@ -58,7 +58,7 @@ export async function requestLocationPermission(): Promise<PermissionState> {
     console.log(LOG, "Permission query result", { state: result.state });
     return result.state;
   } catch (e) {
-    console.warn(LOG, "Permission query failed — treating as prompt", e);
+    console.warn(LOG, "Permission query failed: treating as prompt", e);
     return "prompt";
   }
 }
@@ -66,7 +66,7 @@ export async function requestLocationPermission(): Promise<PermissionState> {
 export function getCurrentPosition(
   options?: PositionOptions
 ): Promise<GeoReading> {
-  console.log(LOG, "getCurrentPosition() — triggers browser location prompt if not yet granted");
+  console.log(LOG, "getCurrentPosition(): triggers browser location prompt if not yet granted");
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       console.error(LOG, "Geolocation API not available");
@@ -82,10 +82,10 @@ export function getCurrentPosition(
         (pos) => {
           const reading = coordsToReading(pos.coords);
           console.log(LOG, "getCurrentPosition success", { isRetry, reading });
-          // Accept any real fix — accuracy gate is enforced during live tracking,
+          // Accept any real fix: accuracy gate is enforced during live tracking,
           // not here, so the agent can proceed even on an imprecise initial lock.
           if (!isValidReading(reading)) {
-            console.warn(LOG, "Reading at (0,0) — ignoring", reading);
+            console.warn(LOG, "Reading at (0,0): ignoring", reading);
             reject(new Error("Could not determine your location. Please try again."));
             return;
           }
@@ -94,7 +94,7 @@ export function getCurrentPosition(
         (err) => {
           console.warn(LOG, `getCurrentPosition ${isRetry ? "retry" : "attempt"} failed`, geolocationErrorDetails(err));
           if (!isRetry && (err.code === GeolocationPositionError.TIMEOUT || err.code === GeolocationPositionError.POSITION_UNAVAILABLE)) {
-            // High accuracy timed out or unavailable — try low accuracy as fallback
+            // High accuracy timed out or unavailable: try low accuracy as fallback
             console.log(LOG, "Retrying with low-accuracy options");
             attempt(LOW_ACCURACY_OPTIONS, true);
             return;
@@ -115,7 +115,7 @@ export function watchPosition(
   lowAccuracy = false
 ): () => void {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
-    console.warn(LOG, "watchPosition skipped — geolocation unavailable");
+    console.warn(LOG, "watchPosition skipped: geolocation unavailable");
     return () => { };
   }
 

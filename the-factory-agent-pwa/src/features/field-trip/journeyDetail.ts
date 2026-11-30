@@ -69,7 +69,7 @@ export function journeyTitle(j: JourneyDetailDto['journey'] | undefined): string
   const start = time(j.started_at);
   const end = j.ended_at ? time(j.ended_at) : 'now';
   const label = j.destination?.name ? `Trip to ${j.destination.name}` : 'Field trip';
-  return start ? `${label} · ${start} – ${end}` : label;
+  return start ? `${label} · ${start} to ${end}` : label;
 }
 
 export function journeySubtitle(j: JourneyDetailDto['journey'] | undefined): string | null {

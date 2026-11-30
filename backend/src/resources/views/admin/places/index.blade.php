@@ -157,11 +157,11 @@
                             <input class="form-check-input" type="checkbox" name="foursquare_premium_fields" value="1" id="foursquare_premium_fields" @checked($settings['foursquare_premium_fields'] ?? false)>
                             <label class="form-check-label" for="foursquare_premium_fields">Foursquare Premium fields <span class="text-muted">(search/details only)</span></label>
                         </div>
-                        <label class="form-label small">Quality threshold (0.1–1.0)</label>
+                        <label class="form-label small">Quality threshold (0.1 to 1.0)</label>
                         <input type="number" step="0.01" min="0.1" max="1" name="quality_threshold" class="form-control form-control-sm mb-2" value="{{ $settings['quality_threshold'] }}">
-                        <label class="form-label small">Max autocomplete results (1–15)</label>
+                        <label class="form-label small">Max autocomplete results (1 to 15)</label>
                         <input type="number" min="1" max="15" name="max_results_autocomplete" class="form-control form-control-sm mb-2" value="{{ $settings['max_results_autocomplete'] ?? 12 }}">
-                        <label class="form-label small">Max search results (1–20)</label>
+                        <label class="form-label small">Max search results (1 to 20)</label>
                         <input type="number" min="1" max="20" name="max_results_search" class="form-control form-control-sm mb-3" value="{{ $settings['max_results_search'] ?? 15 }}">
                         <p class="small text-muted">Google daily budget (env): {{ $settings['google_daily_budget'] }}</p>
                         <button type="submit" class="btn btn-sm btn-primary">Save settings</button>

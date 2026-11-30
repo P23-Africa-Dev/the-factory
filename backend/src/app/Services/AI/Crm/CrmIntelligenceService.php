@@ -193,7 +193,7 @@ class CrmIntelligenceService
             return (string) $lead->next_action;
         }
 
-        return 'Continue nurturing — check pipeline stage and propose next step';
+        return 'Continue nurturing. Check the pipeline stage and propose a next step';
     }
 
     private function applyAgentLeadScope(Builder $query, int $userId): void
