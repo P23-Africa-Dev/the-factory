@@ -113,7 +113,12 @@ class StopPlaceResolver
     private function fromGoogle(float $lat, float $lng): ?array
     {
         $key = trim((string) config('places.providers.google.api_key'));
-        if ($key === '' || ! config('places.providers.google.enabled', true) || Cache::has(self::GOOGLE_DENIED_KEY)) {
+        if (
+            $key === ''
+            || ! config('places.providers.google.enabled', true)
+            || ! config('places.providers.google.geocoding_enabled', false)
+            || Cache::has(self::GOOGLE_DENIED_KEY)
+        ) {
             return null;
         }
 

@@ -132,6 +132,23 @@ class MapPoiDisplayTest extends TestCase
         $this->assertFalse($result['blocked']);
     }
 
+    public function test_stop_landmarks_are_not_blocked_by_the_pin_display_switch(): void
+    {
+        ['company' => $company] = $this->createCompanyWithOwner();
+        $this->activateCompanySubscription($company, 'up_to_5');
+        $service = $this->creditService();
+        $service->ensureRecord($company->fresh());
+
+        $this->disableGlobal();
+
+        $result = $service->consume($company->fresh(), 'places.nearby', 'field_activity');
+        $this->assertTrue($result['allowed']);
+        $this->assertFalse($result['blocked']);
+
+        // The map's own pins stay off.
+        $this->assertTrue($service->consume($company->fresh(), 'places.nearby', 'pwa')['blocked']);
+    }
+
     public function test_search_skus_unaffected_when_disabled(): void
     {
         ['company' => $company] = $this->createCompanyWithOwner();

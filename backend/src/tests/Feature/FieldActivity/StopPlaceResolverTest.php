@@ -42,6 +42,7 @@ class StopPlaceResolverTest extends TestCase
         Cache::flush();
         Config::set('places.providers.google.api_key', 'google-key');
         Config::set('places.providers.google.enabled', true);
+        Config::set('places.providers.google.geocoding_enabled', true);
         Config::set('places.providers.geoapify.api_key', 'geo-key');
         Config::set('places.providers.geoapify.base_url', 'https://api.geoapify.com');
         Config::set('services.mapbox.server_token', null);
@@ -95,6 +96,25 @@ class StopPlaceResolverTest extends TestCase
         $this->assertSame('house', $r['place']['precision']);
         $this->assertSame('google', $r['place']['source']);
         $this->assertSame('Ojo', $r['place']['locality']);
+    }
+
+    public function test_google_geocoding_is_not_called_while_switched_off(): void
+    {
+        Config::set('places.providers.google.geocoding_enabled', false);
+        Config::set('services.mapbox.server_token', 'pk.test');
+        Http::fake([
+            'maps.googleapis.com/*' => Http::response(['status' => 'OK', 'results' => []]),
+            'api.mapbox.com/*types=address*' => Http::response(['features' => [[
+                'properties' => ['full_address' => '14 Madu Street, Ojo, Lagos, Nigeria', 'context' => ['place' => ['name' => 'Ojo']]],
+                'geometry' => ['coordinates' => [self::LNG, self::LAT]],
+            ]]]),
+        ]);
+
+        $r = $this->resolver(null)->resolve(self::LAT, self::LNG, $this->company());
+
+        $this->assertSame('14 Madu Street, Ojo, Lagos, Nigeria', $r['address']);
+        $this->assertSame('mapbox', $r['place']['source']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'maps.googleapis.com'));
     }
 
     public function test_mapbox_street_is_used_when_there_is_no_house_address(): void
