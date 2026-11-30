@@ -23,7 +23,7 @@ import { LeadsChart, TotalLeadsCard } from "@/components/crm/crm-summary-cards";
 import { CrmFilterBar, EMPTY_DATE_RANGE, type CrmDateRange } from "@/components/crm/crm-filter-bar";
 import { MapLeadsToolbarButton } from "@/components/crm/map-leads-toolbar-button";
 import { PipelineSwitcher } from "@/components/crm/pipeline-switcher";
-import { CrmPipelineSlider, type PipelineSliderItem } from "@/components/crm/crm-pipeline-slider";
+import { CrmLabelSlider, type LabelSliderItem } from "@/components/crm/crm-label-slider";
 import { useDroppable } from "@dnd-kit/core";
 import { useBoardCollisionDetection } from "@/lib/dnd/use-board-collision";
 import {
@@ -629,9 +629,9 @@ function LeadBoard({
   onLoadMore,
   budgetTotal,
   currencySymbol = "£",
-  pipelines = [],
-  selectedPipelineId = null,
-  onSelectPipeline,
+  labels = [],
+  selectedLabel = "all",
+  onSelectLabel,
 }: {
   basePath?: string;
   leadListUrl?: string;
@@ -646,9 +646,9 @@ function LeadBoard({
   onLoadMore?: (stageId: string) => void;
   budgetTotal?: number;
   currencySymbol?: string;
-  pipelines?: PipelineSliderItem[];
-  selectedPipelineId?: number | null;
-  onSelectPipeline?: (pipelineId: number | null) => void;
+  labels?: LabelSliderItem[];
+  selectedLabel?: string;
+  onSelectLabel?: (labelSlug: string) => void;
 }) {
   const router = useRouter();
   const [containers, setContainers] = useState<DndContainer[]>(initialContainers);
@@ -806,11 +806,11 @@ function LeadBoard({
     <div className="se-surface bg-white shadow-[0px_4px_4px_0px_#0000004D,0px_8px_12px_6px_#00000026] rounded-t-[30px] mt-6 overflow-hidden flex flex-col h-[calc(100vh-360px)] min-h-[70vh]">
       {/* Board toolbar */}
       <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-3 px-6 pt-4 pb-2">
-        {viewMode === "list" && onSelectPipeline && pipelines.length > 0 ? (
-          <CrmPipelineSlider
-            pipelines={pipelines}
-            selectedPipelineId={selectedPipelineId}
-            onSelect={onSelectPipeline}
+        {viewMode === "list" && onSelectLabel && labels.length > 0 ? (
+          <CrmLabelSlider
+            labels={labels}
+            selectedLabel={selectedLabel}
+            onSelect={onSelectLabel}
           />
         ) : (
           <div className="hidden md:block flex-1" />
@@ -1479,9 +1479,9 @@ export default function CRMPage() {
           onLoadMore={(stageId) => stageQuery.loadMore(stageId as ApiLeadStatus)}
           budgetTotal={leadsAnalytics?.budget_total}
           currencySymbol={getCurrencySymbol(pipelines.find((p) => p.id === selectedPipelineId)?.currency_code ?? "GBP")}
-          pipelines={pipelines}
-          selectedPipelineId={selectedPipelineId}
-          onSelectPipeline={setSelectedPipelineId}
+          labels={labels}
+          selectedLabel={selectedLabel}
+          onSelectLabel={setSelectedLabel}
         />
       </div>
 
