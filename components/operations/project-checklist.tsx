@@ -263,6 +263,7 @@ function SortableSubtaskItem({
   canToggle,
   canReorder,
   locked,
+  compact = false,
   onToggle,
   onEdit,
   onRemove,
@@ -274,6 +275,7 @@ function SortableSubtaskItem({
   canToggle: boolean;
   canReorder: boolean;
   locked: boolean;
+  compact?: boolean;
   onToggle?: (id: string) => void;
   onEdit?: (item: ProjectSubtask) => void;
   onRemove?: (id: string) => void;
@@ -299,7 +301,9 @@ function SortableSubtaskItem({
     <li
       ref={setNodeRef}
       style={style}
-      className={`group/subtask flex items-start gap-2.5 px-3 py-2.5 text-xs text-dash-dark transition-colors ${
+      className={`group/subtask flex items-start text-xs text-dash-dark transition-colors ${
+        compact ? "gap-2 px-2.5 py-1.5" : "gap-2.5 px-3 py-2.5"
+      } ${
         isDragging
           ? "relative z-20 rounded-xl bg-[#E2ECF1] shadow-md ring-1 ring-[#094B5C]/20"
           : "bg-[#F4F7F9] hover:bg-[#E2ECF1]"
@@ -323,35 +327,47 @@ function SortableSubtaskItem({
           />
           <span
             aria-hidden="true"
-            className={`flex h-4.5 w-4.5 items-center justify-center rounded-[6px] border-[1.5px] transition-all duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#094B5C] ${
+            className={`flex items-center justify-center border-[1.5px] transition-all duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#094B5C] ${
+              compact ? "h-4 w-4 rounded-[5px]" : "h-4.5 w-4.5 rounded-[6px]"
+            } ${
               item.isCompleted
                 ? "border-[#3AB37E] bg-[#3AB37E] text-white"
                 : "border-gray-300 bg-white group-hover/subtask:border-[#094B5C]"
             }`}
           >
-            {item.isCompleted && <Check size={11} strokeWidth={3} />}
+            {item.isCompleted && <Check size={compact ? 10 : 11} strokeWidth={3} />}
           </span>
         </label>
       ) : (
         <span
           aria-hidden="true"
-          className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[6px] border-[1.5px] border-gray-300 bg-white"
+          className={`mt-0.5 flex shrink-0 items-center justify-center border-[1.5px] border-gray-300 bg-white ${
+            compact ? "h-4 w-4 rounded-[5px]" : "h-4.5 w-4.5 rounded-[6px]"
+          }`}
         />
       )}
 
       <div className="min-w-0 flex-1">
         <span
-          className={`block text-[12.5px] font-medium leading-snug break-words transition-colors ${
+          className={`block font-medium break-words transition-colors ${
+            compact ? "text-[12px] leading-tight" : "text-[12.5px] leading-snug"
+          } ${
             item.isCompleted ? "line-through text-gray-400" : "text-[#0B1215]"
           }`}
         >
           {item.title}
         </span>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-gray-400">
+        <div
+          className={`flex flex-wrap items-center text-gray-400 ${
+            compact ? "mt-0.5 gap-1 text-[10px]" : "mt-1 gap-1.5 text-[10.5px]"
+          }`}
+        >
           <span className="inline-flex items-center gap-1 font-medium text-gray-500" title={item.assigneeName}>
             <span
               aria-hidden="true"
-              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#094B5C]/10 text-[8.5px] font-bold text-[#094B5C]"
+              className={`inline-flex shrink-0 items-center justify-center rounded-full bg-[#094B5C]/10 font-bold text-[#094B5C] ${
+                compact ? "h-3.5 w-3.5 text-[8px]" : "h-4 w-4 text-[8.5px]"
+              }`}
             >
               {item.assigneeName
                 .split(/\s+/)
@@ -435,11 +451,12 @@ function SortableSubtaskItem({
   );
 }
 
-export function ChecklistRows({ subtasks, userId, creatorId, locked, onToggle, onEdit, onRemove, onReorder }: {
+export function ChecklistRows({ subtasks, userId, creatorId, locked, compact = false, onToggle, onEdit, onRemove, onReorder }: {
   subtasks: ProjectSubtask[];
   userId: string;
   creatorId: string;
   locked: boolean;
+  compact?: boolean;
   onToggle?: (id: string) => void;
   onEdit?: (item: ProjectSubtask) => void;
   onRemove?: (id: string) => void;
@@ -491,6 +508,7 @@ export function ChecklistRows({ subtasks, userId, creatorId, locked, onToggle, o
                 canToggle={canToggle}
                 canReorder={canReorder}
                 locked={locked}
+                compact={compact}
                 onToggle={onToggle}
                 onEdit={onEdit}
                 onRemove={onRemove}
