@@ -105,7 +105,12 @@ export function useTripNavigation({
   );
 
   return {
-    remainingCoords: progress ? progress.remaining : result?.coords ?? null,
+    // Off the road (inside a compound, a car park): join the marker to the route.
+    remainingCoords: progress
+      ? progress.offRouteM > 8 && position
+        ? [position, ...progress.remaining]
+        : progress.remaining
+      : result?.coords ?? null,
     maneuver,
     remaining,
     rerouting,

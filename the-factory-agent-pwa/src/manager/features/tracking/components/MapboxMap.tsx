@@ -484,7 +484,10 @@ export function MapboxMap({
         transformRequest: createMapboxTransformRequest(),
       });
 
-      const handleManualMove = () => {
+      // While navigating, only the person's own gestures stop the camera following
+      // (its own animations also fire zoomstart / pitchstart).
+      const handleManualMove = (e: object) => {
+        if (syncPayloadRef.current.mode === 'navigation' && !(e as { originalEvent?: unknown }).originalEvent) return;
         if (!isManualRef.current) {
           isManualRef.current = true;
           setIsManual(true);
@@ -897,6 +900,11 @@ export function MapboxMap({
 
   useEffect(() => {
     if (mode === 'navigation') {
+      if (!wasNavigationRef.current) {
+        // Starting navigation: follow the person, whatever the camera did before.
+        isManualRef.current = false;
+        setIsManual(false);
+      }
       wasNavigationRef.current = true;
       return;
     }

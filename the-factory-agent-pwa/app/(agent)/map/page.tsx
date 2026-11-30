@@ -76,6 +76,7 @@ import { RouteModesSheet, TripStartButtons } from '@/features/map/RouteModesShee
 import { YouAreHereChip } from '@/features/map/YouAreHereChip';
 import { TripNavigationOverlay } from '@/features/map/TripNavigationOverlay';
 import { useTripNavigation } from '@/features/map/useTripNavigation';
+import { useBottomNavVisibility } from '@/components/shared/BottomNavVisibility';
 import { SavePlaceMenu, type SavePlaceChoice } from '@/features/map/SavePlaceMenu';
 import {
   estimateRoute,
@@ -1967,6 +1968,14 @@ function MapContent() {
   useEffect(() => {
     if (tripNavActive && !isWatching) void startWatching(() => {}).catch(() => {});
   }, [tripNavActive, isWatching, startWatching]);
+
+  // Full-screen navigation: the tab bar would cover the time / distance bar.
+  const { hide: hideBottomNav, show: showBottomNav } = useBottomNavVisibility();
+  useEffect(() => {
+    if (!tripNavActive) return;
+    hideBottomNav();
+    return () => showBottomNav();
+  }, [tripNavActive, hideBottomNav, showBottomNav]);
 
   const handleCancelRoute = useCallback(() => {
     if (phase === 'activity_started') return;
