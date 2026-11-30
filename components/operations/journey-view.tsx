@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { describeTrackingHealth, type TrackingHealth } from "@/lib/tracking/tracking-health";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Route,
   Users,
+  X,
 } from "lucide-react";
 import { useJourneyDetail } from "@/hooks/use-field-journeys";
 import { getActiveCompanyContext } from "@/lib/company-context";
@@ -131,6 +132,44 @@ export function JourneyView({
   const selectedEvent = timeline.find((e) => e.id === selectedId) ?? null;
   const selectedStop = stops.find((s) => `stop_${s.id}` === selectedId) ?? null;
   const handleSelect = useCallback((id: string) => setSelectedId(id), []);
+  const selectedLabel = selectedStop
+    ? selectedStop.address || `Stop ${stops.indexOf(selectedStop) + 1}`
+    : selectedEvent?.label ?? null;
+
+  // Keep what was picked (on the map or in a list) in view in both panels.
+  const timelineRef = useRef<HTMLOListElement>(null);
+  const statsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedId) return;
+    const sel = `[data-select-id="${CSS.escape(selectedId)}"]`;
+    timelineRef.current?.querySelector(sel)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (isTrip && selectedId.startsWith("stop_")) {
+      // The stop's record opens at the top of the stats panel.
+      statsRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      statsRef.current?.querySelector(sel)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selectedId, isTrip]);
+
+  // Esc clears the selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const statTiles = [
+    { icon: Route, label: "Distance", value: formatKm(stats?.distance_meters ?? 0) },
+    { icon: Clock, label: "Travel time", value: formatDuration(stats?.travel_seconds ?? 0) },
+    { icon: Clock, label: "Active time", value: formatDuration(stats?.active_seconds ?? 0) },
+    { icon: MapPin, label: "Stops", value: String(stats?.stop_count ?? 0) },
+    { icon: Users, label: "Visits", value: String(stats?.visit_count ?? 0) },
+    { icon: MapPin, label: "Unknown stops", value: String(stats?.unknown_stop_count ?? 0) },
+    { icon: Clock, label: "Tasks", value: String(stats?.task_count ?? 0) },
+    { icon: Users, label: "Meetings", value: String(stats?.meeting_count ?? 0) },
+  ];
 
   // Manager view: go back to this person's history, not an empty page.
   const resolvedBackHref =
@@ -155,7 +194,9 @@ export function JourneyView({
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#F4F6F7] flex flex-col">
+    // Large screens: a fixed workspace under the 80px navbar. The map keeps its
+    // size; the timeline and the stats each scroll on their own.
+    <div className="min-h-[calc(100dvh-80px)] xl:h-[calc(100dvh-80px)] xl:overflow-hidden bg-[#F4F6F7] flex flex-col">
       <div className="shrink-0 border-b border-gray-200 bg-white px-4 sm:px-6 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -274,98 +315,41 @@ export function JourneyView({
           </div>
         </div>
       ) : (
-        <div className="flex-1 grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_260px] gap-3 p-3 sm:p-4 min-h-0">
-          {/* Timeline */}
-          <aside className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col max-h-[42vh] xl:max-h-none">
-            <div className="px-4 py-3 border-b border-gray-100">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                Timeline
-              </p>
-              <p className="text-[13px] font-bold text-[#0B1215] mt-0.5">
-                {timeline.length} events
-              </p>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-1">
-              {timeline.map((event) => {
-                const time = event.occurred_at
-                  ? format(parseISO(event.occurred_at), "h:mm a")
-                  : "—";
-                const active = selectedId === event.id;
-                return (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => setSelectedId(event.id)}
-                    aria-pressed={active}
-                    className={`w-full text-left rounded-xl px-3 py-2.5 transition-colors ${
-                      active ? "bg-[#EEF4F4]" : "hover:bg-gray-50"
-                    }`}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <span
-                        className="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{
-                          background: EVENT_COLORS[event.color] ?? "#9CA3AF",
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-bold text-gray-400">{time}</p>
-                        <p className="text-[12px] font-bold text-[#0B1215] truncate">
-                          {event.label}
-                        </p>
-                        {event.duration_seconds != null && event.duration_seconds > 0 && (
-                          <p className="text-[10px] text-gray-400 mt-0.5">
-                            {formatDuration(event.duration_seconds)}
-                          </p>
-                        )}
-                        {event.address ? (
-                          <p className="text-[10px] text-gray-500 mt-0.5 line-clamp-2">
-                            {event.address}
-                          </p>
-                        ) : null}
-                        {stopPlaceLine(event.address, event.place) ? (
-                          <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2">
-                            {stopPlaceLine(event.address, event.place)}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Map */}
-          <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden min-h-[320px] xl:min-h-0 flex flex-col">
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                  Route
-                </p>
+        <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)_330px] xl:grid-rows-[minmax(0,1fr)] gap-3 p-3 sm:p-4">
+          {/* Map: first on small screens, always the same size. */}
+          <section className="order-1 xl:order-2 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col h-[62vh] min-h-[380px] xl:h-full xl:min-h-0">
+            <div className="shrink-0 px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Route</p>
                 <p className="text-[13px] font-bold text-[#0B1215]">
                   {formatKm(stats?.distance_meters ?? 0)} travelled
+                  {stats?.travel_seconds ? (
+                    <span className="font-medium text-gray-400"> · {formatDuration(stats.travel_seconds)} moving</span>
+                  ) : null}
                 </p>
               </div>
-              {(selectedEvent || selectedStop) && (
-                <div className="text-right max-w-[50%]">
-                  <p className="text-[10px] font-bold text-gray-400 truncate">
-                    Selected
-                  </p>
-                  <p className="text-[12px] font-bold text-[#0B1215] truncate">
-                    {selectedEvent?.label ??
-                      (selectedStop
-                        ? selectedStop.address || `Stop ${stops.indexOf(selectedStop) + 1}`
-                        : "")}
-                  </p>
+              {selectedLabel ? (
+                <div className="flex min-w-0 max-w-[55%] items-center gap-2 rounded-full bg-[#EEF4F4] py-1 pl-3 pr-1">
+                  <span className="truncate text-[11px] font-bold text-[#0B1215]">{selectedLabel}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    aria-label="Clear selection"
+                    title="Clear selection (Esc)"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-white"
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
+              ) : (
+                <p className="hidden sm:block text-[11px] text-gray-400">Tap a stop or an event to see it on the map</p>
               )}
             </div>
-            <div className="flex-1 min-h-[280px] p-2 flex flex-col gap-2">
+            <div className="flex-1 min-h-0 p-2 flex flex-col gap-2">
               {route && (route.raw_point_count ?? 0) === 0 ? (
-                <div className="h-full w-full rounded-2xl border border-dashed border-gray-200 bg-[#F8F9FA] flex flex-col items-center justify-center gap-2">
+                <div className="h-full w-full rounded-2xl border border-dashed border-gray-200 bg-[#F8F9FA] flex flex-col items-center justify-center gap-2 px-4">
                   <Route className="text-gray-300" size={26} />
-                  <p className="text-[12px] font-semibold text-gray-500">
+                  <p className="text-[12px] font-semibold text-gray-500 text-center">
                     {isLive
                       ? "Waiting for the first location from the phone…"
                       : isTrip
@@ -382,7 +366,7 @@ export function JourneyView({
                 </div>
               ) : (
                 <>
-                  <div className="flex-1 min-h-[240px]">
+                  <div className="relative flex-1 min-h-0">
                     <JourneyMap
                       coordinates={coordinates}
                       timeline={timeline}
@@ -398,6 +382,7 @@ export function JourneyView({
                     />
                   </div>
                   <RoutePlaybackControls
+                    className="shrink-0"
                     pointCount={coordinates.length}
                     index={playbackIndex}
                     onIndexChange={setPlaybackIndex}
@@ -407,67 +392,123 @@ export function JourneyView({
             </div>
           </section>
 
+          {/* Timeline */}
+          <aside className="order-3 xl:order-1 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col max-h-[60vh] xl:max-h-none xl:h-full min-h-0">
+            <div className="shrink-0 px-4 py-3 border-b border-gray-100">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Timeline</p>
+              <p className="text-[13px] font-bold text-[#0B1215] mt-0.5">{timeline.length} events</p>
+            </div>
+            <ol ref={timelineRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3">
+              {timeline.map((event, index) => {
+                const time = event.occurred_at ? format(parseISO(event.occurred_at), "h:mm a") : "";
+                const active = selectedId === event.id;
+                const placeLine = stopPlaceLine(event.address, event.place);
+                const last = index === timeline.length - 1;
+                return (
+                  <li key={event.id} className="relative">
+                    {/* Line joining this event to the next one. */}
+                    {!last && <span aria-hidden className="absolute left-[17px] top-5 bottom-[-4px] w-px bg-gray-200" />}
+                    <button
+                      type="button"
+                      data-select-id={event.id}
+                      onClick={() => setSelectedId(active ? null : event.id)}
+                      aria-pressed={active}
+                      className={`relative w-full text-left rounded-xl px-2.5 py-2 transition-colors ${
+                        active ? "bg-[#EEF4F4] ring-1 ring-[#2F5E71]/20" : "hover:bg-gray-50"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className="relative z-[1] mt-1 h-3 w-3 shrink-0 rounded-full ring-4 ring-white"
+                          style={{ background: EVENT_COLORS[event.color] ?? "#9CA3AF" }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="truncate text-[12px] font-bold text-[#0B1215]">{event.label}</p>
+                            {time ? <p className="shrink-0 text-[10px] font-semibold tabular-nums text-gray-400">{time}</p> : null}
+                          </div>
+                          {event.duration_seconds != null && event.duration_seconds > 0 && (
+                            <p className="text-[10px] text-gray-400 mt-0.5">{formatDuration(event.duration_seconds)}</p>
+                          )}
+                          {event.address ? (
+                            <p className="text-[11px] text-gray-600 mt-1 line-clamp-2">{event.address}</p>
+                          ) : null}
+                          {placeLine ? <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2">{placeLine}</p> : null}
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
+
           {/* Stats */}
-          <aside className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-gray-100">
+          <aside className="order-2 xl:order-3 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col xl:h-full min-h-0">
+            <div className="shrink-0 px-4 py-3 border-b border-gray-100">
               <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
                 {isTrip ? "Trip Stats" : "Journey Stats"}
               </p>
-              <p className="text-[13px] font-bold text-[#0B1215] mt-0.5">
-                {isTrip ? "Trip summary" : "Day summary"}
-              </p>
+              <p className="text-[13px] font-bold text-[#0B1215] mt-0.5">{isTrip ? "Trip summary" : "Day summary"}</p>
             </div>
-            <div className="p-4 space-y-3 overflow-y-auto">
-              {isTrip && journey?.ai_summary ? <TripSummaryPanel summary={journey.ai_summary} /> : null}
+            {/* Bottom room keeps the last card clear of the floating AI button. */}
+            <div ref={statsRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 pb-24 space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                {statTiles.map((tile) => (
+                  <div key={tile.label} className="rounded-xl bg-[#F8F9FA] px-3 py-2.5">
+                    <div className="flex items-center gap-1.5 text-gray-400">
+                      <tile.icon size={12} className="shrink-0" />
+                      <span className="truncate text-[10px] font-semibold uppercase tracking-wide">{tile.label}</span>
+                    </div>
+                    <p className="mt-1 text-[15px] font-black leading-tight text-[#0B1215] tabular-nums">{tile.value}</p>
+                  </div>
+                ))}
+              </div>
+
               {isTrip && selectedStop ? (
                 <StopRecordPanel stop={selectedStop} index={stops.indexOf(selectedStop)} companyId={companyId} />
               ) : null}
+
+              {isTrip && journey?.ai_summary ? <TripSummaryPanel summary={journey.ai_summary} /> : null}
+
               {stops.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                    Stops
-                  </p>
+                <section className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Stops · {stops.length}</p>
                   {stops.map((stop, index) => {
                     const active = selectedId === `stop_${stop.id}`;
+                    const placeLine = stopPlaceLine(stop.address, stop.location_status === "corrected" ? null : stop.place);
                     return (
                       <button
                         key={stop.id}
                         type="button"
-                        onClick={() => setSelectedId(`stop_${stop.id}`)}
+                        data-select-id={`stop_${stop.id}`}
+                        onClick={() => setSelectedId(active ? null : `stop_${stop.id}`)}
                         aria-pressed={active}
                         className={`w-full text-left rounded-xl px-3 py-2.5 border transition-colors ${
-                          active
-                            ? "border-[#F97316]/40 bg-orange-50"
-                            : "border-gray-100 bg-[#F8F9FA] hover:border-gray-200"
+                          active ? "border-[#F97316]/40 bg-orange-50" : "border-gray-100 bg-[#F8F9FA] hover:border-gray-200"
                         }`}
                       >
-                        <div className="flex items-start gap-2">
+                        <div className="flex items-start gap-2.5">
                           <span
                             className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white"
                             style={{ background: stopMarkerColor(stop.classification) }}
                           >
                             {index + 1}
                           </span>
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-bold text-[#0B1215] truncate">
-                              {stop.address || `Stop ${index + 1}`}
-                            </p>
-                            {stopPlaceLine(stop.address, stop.location_status === "corrected" ? null : stop.place) ? (
-                              <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2">
-                                {stopPlaceLine(stop.address, stop.location_status === "corrected" ? null : stop.place)}
-                              </p>
-                            ) : null}
-                            <p className="text-[10px] text-gray-500 mt-0.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[12px] font-bold text-[#0B1215] line-clamp-2">{stop.address || `Stop ${index + 1}`}</p>
+                            {placeLine ? <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2">{placeLine}</p> : null}
+                            <p className="text-[10px] text-gray-500 mt-1">
                               {formatStopWindow(stop.arrived_at, stop.departed_at) ?? "Time unavailable"}
-                              {stop.duration_seconds > 0
-                                ? ` · ${formatDuration(stop.duration_seconds)}`
-                                : ""}
+                              {stop.duration_seconds > 0 ? ` · ${formatDuration(stop.duration_seconds)}` : ""}
                             </p>
                             <p className="text-[10px] text-gray-400 mt-0.5">
                               {isTrip
                                 ? stop.record_status === "recorded"
                                   ? (ACTIVITY_LABELS[stop.classification ?? ""] ?? "Recorded") +
-                                    (stop.attachments?.length ? ` · ${stop.attachments.length} file${stop.attachments.length > 1 ? "s" : ""}` : "")
+                                    (stop.attachments?.length
+                                      ? ` · ${stop.attachments.length} file${stop.attachments.length > 1 ? "s" : ""}`
+                                      : "")
                                   : "Not recorded"
                                 : (stop.classification ?? "pending").replaceAll("_", " ")}
                               {stop.source === "manual" ? " · added by agent" : ""}
@@ -477,107 +518,33 @@ export function JourneyView({
                       </button>
                     );
                   })}
-                </div>
+                </section>
               )}
-              {[
-                {
-                  icon: Route,
-                  label: "Distance",
-                  value: formatKm(stats?.distance_meters ?? 0),
-                },
-                {
-                  icon: Clock,
-                  label: "Travel time",
-                  value: formatDuration(stats?.travel_seconds ?? 0),
-                },
-                {
-                  icon: Clock,
-                  label: "Active time",
-                  value: formatDuration(stats?.active_seconds ?? 0),
-                },
-                {
-                  icon: MapPin,
-                  label: "Stops",
-                  value: String(stats?.stop_count ?? 0),
-                },
-                {
-                  icon: Users,
-                  label: "Customer visits",
-                  value: String(stats?.visit_count ?? 0),
-                },
-                {
-                  icon: MapPin,
-                  label: "Unknown stops",
-                  value: String(stats?.unknown_stop_count ?? 0),
-                },
-                {
-                  icon: Clock,
-                  label: "Tasks",
-                  value: String(stats?.task_count ?? 0),
-                },
-                {
-                  icon: Users,
-                  label: "Meetings",
-                  value: String(stats?.meeting_count ?? 0),
-                },
-              ].map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F8F9FA] px-3 py-2.5"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <row.icon size={13} className="text-gray-400 shrink-0" />
-                    <span className="text-[11px] font-medium text-gray-500">
-                      {row.label}
-                    </span>
-                  </div>
-                  <span className="text-[12px] font-bold text-[#0B1215]">{row.value}</span>
-                </div>
-              ))}
 
-              <div className="rounded-xl border border-gray-100 px-3 py-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-gray-500">Travel efficiency</span>
-                  <span className="text-[12px] font-bold text-[#0B1215]">
-                    {stats?.travel_efficiency != null
-                      ? `${Math.round(stats.travel_efficiency * 100)}%`
-                      : "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-gray-500">Productivity</span>
-                  <span className="text-[12px] font-bold text-[#0B1215]">
-                    {stats?.productivity_score ?? 0}%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-gray-500">Avg speed</span>
-                  <span className="text-[12px] font-bold text-[#0B1215]">
-                    {stats?.average_speed_kmh != null
-                      ? `${stats.average_speed_kmh} km/h`
-                      : "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-gray-500">Max speed</span>
-                  <span className="text-[12px] font-bold text-[#0B1215]">
-                    {stats?.maximum_speed_kmh != null
-                      ? `${stats.maximum_speed_kmh} km/h`
-                      : "—"}
-                  </span>
-                </div>
-              </div>
+              <section className="rounded-xl border border-gray-100 px-3 py-3 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Performance</p>
+                {[
+                  {
+                    label: "Travel efficiency",
+                    value: stats?.travel_efficiency != null ? `${Math.round(stats.travel_efficiency * 100)}%` : "Not available",
+                  },
+                  { label: "Productivity", value: `${stats?.productivity_score ?? 0}%` },
+                  { label: "Avg speed", value: stats?.average_speed_kmh != null ? `${stats.average_speed_kmh} km/h` : "Not available" },
+                  { label: "Max speed", value: stats?.maximum_speed_kmh != null ? `${stats.maximum_speed_kmh} km/h` : "Not available" },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-gray-500">{row.label}</span>
+                    <span className="text-[12px] font-bold text-[#0B1215] tabular-nums">{row.value}</span>
+                  </div>
+                ))}
+              </section>
 
               {/* The day narrative is for clock-in days; trips have their own summary. */}
               {!isTrip && stats?.narrative && (
-                <p className="text-[11px] text-gray-500 leading-relaxed">
-                  {stats.narrative}
-                </p>
+                <p className="text-[11px] text-gray-500 leading-relaxed">{stats.narrative}</p>
               )}
 
-              {isTrip && journey?.tracking_health ? (
-                <TrackingHealthCard health={journey.tracking_health} />
-              ) : null}
+              {isTrip && journey?.tracking_health ? <TrackingHealthCard health={journey.tracking_health} /> : null}
             </div>
           </aside>
         </div>
