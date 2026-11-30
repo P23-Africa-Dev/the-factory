@@ -1,21 +1,21 @@
 export function TaskCardSkeleton() {
   return (
-    <div className="bg-white rounded-[32px] p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-6 animate-pulse mb-3">
+    <div className="bg-white rounded-[22px] p-3.5 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-3 animate-pulse mb-2.5">
       <div>
-        <div className="h-4 w-1/2 bg-gray-200 rounded-full" />
-        <div className="h-3 w-3/4 bg-gray-100 rounded-full mt-2" />
+        <div className="h-3.5 w-1/2 bg-gray-200 rounded-full" />
+        <div className="h-2.5 w-3/4 bg-gray-100 rounded-full mt-1.5" />
       </div>
 
-      <div className="space-y-2.5">
-        <div className="h-4 w-1/4 bg-gray-200 rounded-full" />
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1.5 flex-1">
-            <div className="h-2.5 w-full bg-gray-100 rounded-full" />
-            <div className="h-2.5 w-2/3 bg-gray-100 rounded-full" />
+      <div className="space-y-1.5">
+        <div className="h-3 w-1/4 bg-gray-200 rounded-full" />
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1 flex-1">
+            <div className="h-2 w-full bg-gray-100 rounded-full" />
+            <div className="h-2 w-2/3 bg-gray-100 rounded-full" />
           </div>
-          <div className="flex flex-col items-end gap-2.5 shrink-0">
-            <div className="h-7 w-24 bg-gray-200 rounded-full" />
-            <div className="h-3 w-12 bg-gray-100 rounded-full" />
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
+            <div className="h-5 w-20 bg-gray-200 rounded-full" />
+            <div className="h-2.5 w-12 bg-gray-100 rounded-full" />
           </div>
         </div>
       </div>

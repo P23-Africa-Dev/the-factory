@@ -29,7 +29,7 @@ import ConfirmDeleteModal from "@/components/ui/confirm-delete-modal";
 import { CrmFilterBar, EMPTY_DATE_RANGE, type CrmDateRange } from "@/components/crm/crm-filter-bar";
 import { MapLeadsToolbarButton } from "@/components/crm/map-leads-toolbar-button";
 import { PipelineSwitcher } from "@/components/crm/pipeline-switcher";
-import { CrmPipelineSlider } from "@/components/crm/crm-pipeline-slider";
+import { CrmLabelSlider } from "@/components/crm/crm-label-slider";
 import { LeadPagination } from "@/components/crm/lead-pagination";
 import type { ApiLeadStatus, LeadApiItem, LeadCustomFields } from "@/lib/api/crm";
 import { formatLeadBudgetDisplay, resolveLeadBudgetAmount } from "@/lib/api/crm";
@@ -585,12 +585,12 @@ export default function AllLeadsPage() {
               <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">Select page</span>
             </label>
 
-            {pipelines.length > 0 && (
+            {labels.length > 0 && (
               <div className="order-3 md:order-2 w-full md:w-auto md:flex-1 min-w-0 flex items-center">
-                <CrmPipelineSlider
-                  pipelines={pipelines}
-                  selectedPipelineId={selectedPipelineId}
-                  onSelect={setSelectedPipelineId}
+                <CrmLabelSlider
+                  labels={labels}
+                  selectedLabel={selectedLabel}
+                  onSelect={setSelectedLabel}
                 />
               </div>
             )}

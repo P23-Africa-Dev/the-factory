@@ -54,12 +54,12 @@ export function TaskColumn({
     <div className="flex flex-col relative h-full">
       {/* Column Header */}
       <div
-        className="rounded-t-[30px] px-7.5 pt-3.25 pb-8 flex gap-3 items-center"
+        className="rounded-t-[24px] px-5 pt-2.5 pb-7 flex gap-2.5 items-center"
         style={{ backgroundColor: color }}
       >
-        <h3 className="text-white font-medium text-sm">{title}</h3>
+        <h3 className="text-white font-medium text-[13px]">{title}</h3>
         <div
-          className="rounded-full min-w-7 h-7 px-2 flex items-center justify-center font-bold text-xs bg-white"
+          className="rounded-full min-w-6 h-6 px-1.5 flex items-center justify-center font-bold text-[11px] bg-white"
           style={{ color }}
         >
           {items.length}
@@ -69,9 +69,9 @@ export function TaskColumn({
       {/* Droppable Body */}
       <div
         ref={setNodeRef}
-        className={`flex-1 relative z-10 -mt-8 transition-colors duration-200 min-h-[300px] flex flex-col ${
+        className={`flex-1 relative z-10 -mt-7 transition-colors duration-200 min-h-[260px] flex flex-col ${
           isOver
-            ? "bg-gray-100/50 rounded-[32px] ring-2 ring-inset ring-gray-200"
+            ? "bg-gray-100/50 rounded-[22px] ring-2 ring-inset ring-gray-200"
             : ""
         }`}
       >
@@ -79,7 +79,7 @@ export function TaskColumn({
           items={items.map((i) => i.id)}
           strategy={verticalListSortingStrategy}
         >
-          <div className="pt-2">
+          <div className="pt-1.5">
             {items.map((item) => (
               <TaskCard
                 checklistUserId={checklistUserId}
@@ -105,11 +105,11 @@ export function TaskColumn({
           <button
             type="button"
             onClick={onOpenCreateTask}
-            className="w-full flex items-center justify-between px-2 py-3 text-white/75 hover:text-white transition-colors group mt-6 cursor-pointer"
+            className="w-full flex items-center justify-between px-2 py-2 text-white/75 hover:text-white transition-colors group mt-3 cursor-pointer"
           >
             <span className="text-xs font-medium">Add Card Manually</span>
-            <div className="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center group-hover:border-white transition-colors">
-              <Plus size={13} />
+            <div className="w-5.5 h-5.5 rounded-full border border-white/30 flex items-center justify-center group-hover:border-white transition-colors">
+              <Plus size={12} />
             </div>
           </button>
         )}
