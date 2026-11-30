@@ -174,23 +174,23 @@ export function TaskCardView({
       {...attributes}
       {...listeners}
       className={`
-        group relative bg-white rounded-[32px] p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-5
-        cursor-pointer transition-all duration-200 select-none mb-3
+        group relative bg-white rounded-[22px] p-3.5 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-2.5
+        cursor-pointer transition-all duration-200 select-none mb-2.5
         ${isDragging ? 'opacity-50 scale-105 z-50 shadow-xl cursor-grabbing' : 'hover:shadow-md hover:-translate-y-0.5'}
       `}
       onClick={() => onClick?.(item)}
     >
-      <div className="absolute right-4 top-4 z-20 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
         {onEdit && !checklist?.isMock ? (
           <button
             onClick={(e) => {
               e.stopPropagation();
               onEdit(item);
             }}
-            className="h-8 w-8 rounded-full bg-white border border-gray-200 text-[#094B5C] hover:bg-gray-50 flex items-center justify-center"
+            className="h-6.5 w-6.5 rounded-full bg-white border border-gray-200 text-[#094B5C] hover:bg-gray-50 flex items-center justify-center"
             aria-label="Edit task"
           >
-            <Pencil size={14} />
+            <Pencil size={12} />
           </button>
         ) : null}
         {onDelete ? (
@@ -199,86 +199,94 @@ export function TaskCardView({
               e.stopPropagation();
               onDelete(item);
             }}
-            className="h-8 w-8 rounded-full bg-white border border-gray-200 text-red-500 hover:bg-red-50 flex items-center justify-center"
+            className="h-6.5 w-6.5 rounded-full bg-white border border-gray-200 text-red-500 hover:bg-red-50 flex items-center justify-center"
             aria-label="Delete task"
           >
-            <Trash2 size={14} />
+            <Trash2 size={12} />
           </button>
         ) : null}
       </div>
       <div>
-        <h4 className="text-[#0B1215] font-bold text-[17px] tracking-tight">{item.label}</h4>
-        <p className="text-gray-400 text-[13px] mt-1">{item.description}</p>
+        <h4 className="text-[#0B1215] font-bold text-[14px] leading-snug tracking-tight pr-10">{item.label}</h4>
+        <p className="text-gray-400 text-[12px] leading-snug mt-0.5 line-clamp-2">{item.description}</p>
       </div>
 
       {(item.isObserver || (item.observers?.length ?? 0) > 0) && (
-        <div className="flex items-center justify-between gap-2 -mt-2">
+        <div className="flex items-center justify-between gap-2 -mt-0.5">
           {item.isObserver ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F1F0] px-2.5 py-1 text-[10px] font-bold text-[#094B5C]">
-              <Eye size={11} aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F1F0] px-2 py-0.5 text-[10px] font-bold text-[#094B5C]">
+              <Eye size={10} aria-hidden="true" />
               You&apos;re observing
             </span>
           ) : (
-            <span className="text-[11px] font-semibold text-gray-400">Observers</span>
+            <span className="text-[10.5px] font-semibold text-gray-400">Observers</span>
           )}
           <ObserverAvatars observers={item.observers ?? []} showIcon={!item.isObserver} />
         </div>
       )}
 
-      <div className="space-y-2.5">
-        <span className="text-[#0B1215] font-bold text-[15px] block">
-          {isFallbackLocation ? "Created" : "Location"}
-        </span>
-        <div className="flex items-start justify-between gap-3">
-          <span className={`text-[12px] leading-relaxed flex-1 ${
-            isFallbackLocation
-              ? "text-gray-400 no-underline"
-              : "text-gray-500 underline decoration-gray-300 underline-offset-4"
-          }`}>
-            {displayLocation}
+      {isFallbackLocation ? (
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-gray-400 truncate">
+            <span className="font-semibold text-[#0B1215]">Created</span>{" "}
+            <span>{displayLocation}</span>
           </span>
-          <div className="flex flex-col items-end gap-2.5 shrink-0">
+          {creationAge && <span className="text-gray-400 shrink-0">{creationAge}</span>}
+        </div>
+      ) : (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#0B1215] font-bold text-[12px]">Location</span>
             {item.hasTrackableLocation ? (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onViewMap?.(item);
                 }}
-                className="bg-[#D15FE2] text-white text-[10px] font-semibold px-3 py-1.5 rounded-full hover:bg-[#B14FC2] transition-colors"
+                className="bg-[#D15FE2] text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full hover:bg-[#B14FC2] transition-colors"
               >
                 View on Map
               </button>
-            ) : null}
-            {creationAge && <span className="text-gray-400 text-[11px]">{creationAge}</span>}
+            ) : (
+              creationAge && <span className="text-gray-400 text-[10.5px] shrink-0">{creationAge}</span>
+            )}
+          </div>
+          <div className="flex items-end justify-between gap-2">
+            <span className="text-[11.5px] leading-snug text-gray-500 underline decoration-gray-300 underline-offset-2 line-clamp-2 flex-1">
+              {displayLocation}
+            </span>
+            {item.hasTrackableLocation && creationAge && (
+              <span className="text-gray-400 text-[10.5px] shrink-0">{creationAge}</span>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
       {checklist && (
-        <div className="space-y-3 border-t border-gray-100 pt-3.5">
+        <div className="space-y-2 border-t border-gray-100 pt-2.5">
           {hasChecklistBody && (
             <div
-              className="space-y-2.5"
+              className="space-y-1.5"
               onClick={(event) => event.stopPropagation()}
               onPointerDown={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <span
                     aria-hidden="true"
-                    className={`inline-flex h-6 w-6 items-center justify-center rounded-lg ${
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-md ${
                       allSubtasksDone
                         ? "bg-[#3AB37E]/15 text-[#238859]"
                         : "bg-[#094B5C]/10 text-[#094B5C]"
                     }`}
                   >
-                    <ListChecks size={13} />
+                    <ListChecks size={11} />
                   </span>
-                  <p className="flex items-center gap-1.5 text-xs font-bold text-dash-dark">
+                  <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-dash-dark">
                     Checklist{" "}
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                         allSubtasksDone
                           ? "bg-[#3AB37E]/15 text-[#238859]"
                           : "bg-[#094B5C]/10 text-[#094B5C]"
@@ -289,10 +297,10 @@ export function TaskCardView({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {totalSubtasks > 0 && (
                     <div
-                      className="h-1.5 w-12 overflow-hidden rounded-full bg-gray-100"
+                      className="h-1 w-10 overflow-hidden rounded-full bg-gray-100"
                       aria-hidden="true"
                     >
                       <div
@@ -308,10 +316,10 @@ export function TaskCardView({
                     aria-expanded={isChecklistOpen}
                     aria-label={isChecklistOpen ? "Collapse checklist" : "Expand checklist"}
                     onClick={() => setIsChecklistOpen((prev) => !prev)}
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F4F7F9] text-[#094B5C] transition-colors hover:bg-[#094B5C]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#094B5C]"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F7F9] text-[#094B5C] transition-colors hover:bg-[#094B5C]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#094B5C]"
                   >
                     <ChevronUp
-                      size={14}
+                      size={13}
                       aria-hidden="true"
                       className={`transition-transform duration-200 ${
                         isChecklistOpen ? "rotate-0" : "rotate-180"
@@ -322,9 +330,10 @@ export function TaskCardView({
               </div>
 
               {isChecklistOpen && (
-                <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-[#F4F7F9]">
+                <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-[#F4F7F9]">
                   {totalSubtasks > 0 && (
                     <ChecklistRows
+                      compact
                       subtasks={visibleSubtasks}
                       userId={checklistUserId ?? ""}
                       creatorId={checklist.creatorId}
@@ -344,7 +353,7 @@ export function TaskCardView({
                     <button
                       type="button"
                       onClick={() => setShowAllSubtasks((prev) => !prev)}
-                      className="flex w-full items-center justify-center gap-1.5 border-t border-gray-200/80 bg-white/60 px-3 py-2 text-[11.5px] font-semibold text-[#094B5C] transition-colors hover:bg-[#E2ECF1] cursor-pointer"
+                      className="flex w-full items-center justify-center gap-1 border-t border-gray-200/80 bg-white/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#094B5C] transition-colors hover:bg-[#E2ECF1] cursor-pointer"
                     >
                       <span>{showAllSubtasks ? "Show less" : `Show ${hiddenSubtaskCount} more`}</span>
                     </button>
@@ -362,13 +371,13 @@ export function TaskCardView({
                           setSubtaskDraft("");
                           subtaskInputRef.current?.focus();
                         }}
-                        className={`flex items-center gap-2.5 bg-white px-3 py-2.5 ${
+                        className={`flex items-center gap-2 bg-white px-2.5 py-1.5 ${
                           totalSubtasks > 0 ? "border-t border-gray-100" : ""
                         }`}
                       >
                         <span
                           aria-hidden="true"
-                          className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[6px] border-[1.5px] border-gray-300 bg-white"
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-300 bg-white"
                         />
                         <input
                           ref={subtaskInputRef}
@@ -385,12 +394,12 @@ export function TaskCardView({
                           }}
                           placeholder="Add a subtask..."
                           aria-label="New subtask title"
-                          className="min-w-0 flex-1 bg-transparent text-[12.5px] font-medium text-[#0B1215] placeholder:text-gray-400 outline-none"
+                          className="min-w-0 flex-1 bg-transparent text-[12px] font-medium text-[#0B1215] placeholder:text-gray-400 outline-none"
                         />
                         <button
                           type="submit"
                           disabled={!subtaskDraft.trim()}
-                          className="rounded-lg bg-[#094B5C] px-2.5 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                          className="rounded-md bg-[#094B5C] px-2 py-0.5 text-[10.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                         >
                           Add
                         </button>
@@ -401,20 +410,20 @@ export function TaskCardView({
                             setSubtaskDraft("");
                             setIsAddingSubtask(false);
                           }}
-                          className="rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                          className="rounded-md p-0.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
                         >
-                          <X size={13} aria-hidden="true" />
+                          <X size={12} aria-hidden="true" />
                         </button>
                       </form>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setIsAddingSubtask(true)}
-                        className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[12px] font-medium text-gray-500 transition-colors hover:bg-[#E2ECF1] hover:text-[#094B5C] ${
+                        className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[11.5px] font-medium text-gray-500 transition-colors hover:bg-[#E2ECF1] hover:text-[#094B5C] ${
                           totalSubtasks > 0 ? "border-t border-gray-200/80 bg-white/80" : "bg-[#F4F7F9]"
                         }`}
                       >
-                        <Plus size={14} strokeWidth={2.2} className="text-[#094B5C]" aria-hidden="true" />
+                        <Plus size={12} strokeWidth={2.2} className="text-[#094B5C]" aria-hidden="true" />
                         <span>Add subtask</span>
                       </button>
                     )
@@ -426,49 +435,49 @@ export function TaskCardView({
 
           <div
             className={`flex items-center justify-between gap-2 ${
-              hasChecklistBody ? "border-t border-gray-100 pt-3" : ""
+              hasChecklistBody ? "border-t border-gray-100 pt-2" : ""
             }`}
           >
             <div className="flex min-w-0 items-center gap-1.5">
               <Calendar
-                size={13}
+                size={12}
                 aria-hidden="true"
                 className={dueOverdue ? "shrink-0 text-red-500" : "shrink-0 text-gray-400"}
               />
               {checklist.dueAt ? (
                 <p
-                  className={`truncate text-xs font-medium ${
+                  className={`truncate text-[11px] font-medium ${
                     dueOverdue ? "text-red-600" : "text-gray-500"
                   }`}
                 >
                   Due <time dateTime={checklist.dueAt}>{formatChecklistDate(checklist.dueAt)}</time>
                 </p>
               ) : (
-                <p className="truncate text-xs text-gray-400">No due date</p>
+                <p className="truncate text-[11px] text-gray-400">No due date</p>
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-3 text-gray-400">
+            <div className="flex shrink-0 items-center gap-2.5 text-gray-400">
               <span
-                className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500"
                 aria-label={`${commentCount} comment${commentCount === 1 ? "" : "s"}`}
               >
                 <span>{commentCount}</span>
-                <MessageSquare size={13} aria-hidden="true" className="text-gray-400" />
+                <MessageSquare size={12} aria-hidden="true" className="text-gray-400" />
               </span>
 
               {totalSubtasks > 0 && (
                 <span
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500"
                   aria-label={`${completedSubtasks} of ${totalSubtasks} subtasks completed`}
                 >
                   <span>{totalSubtasks}</span>
-                  <ListChecks size={13} aria-hidden="true" className="text-gray-400" />
+                  <ListChecks size={12} aria-hidden="true" className="text-gray-400" />
                 </span>
               )}
 
               <ChevronRight
-                size={15}
+                size={14}
                 aria-hidden="true"
                 className="text-gray-300 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#094B5C]"
               />
@@ -479,12 +488,12 @@ export function TaskCardView({
 
       {canCompleteTask && (
         <div
-          className="border-t border-gray-100 pt-3 -mt-1"
+          className="border-t border-gray-100 pt-2 -mt-0.5"
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <label className="group/complete flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-[#F4F7F9] hover:bg-[#3AB37E]/10 text-gray-500 hover:text-[#238859] transition-colors cursor-pointer select-none">
+          <label className="group/complete flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#F4F7F9] hover:bg-[#3AB37E]/10 text-gray-500 hover:text-[#238859] transition-colors cursor-pointer select-none">
             <input
               type="checkbox"
               checked={false}
@@ -493,15 +502,15 @@ export function TaskCardView({
             />
             <span
               aria-hidden="true"
-              className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[6px] border-[1.5px] border-gray-300 bg-white group-hover/complete:border-[#3AB37E] transition-colors"
+              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-300 bg-white group-hover/complete:border-[#3AB37E] transition-colors"
             >
               <Check
-                size={11}
+                size={10}
                 strokeWidth={3}
                 className="text-transparent group-hover/complete:text-[#3AB37E]/60 transition-colors"
               />
             </span>
-            <span className="text-[12px] font-semibold">Mark as completed</span>
+            <span className="text-[11.5px] font-semibold">Mark as completed</span>
           </label>
         </div>
       )}
