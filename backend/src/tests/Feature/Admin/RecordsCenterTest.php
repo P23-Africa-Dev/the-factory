@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Models\Admin;
+use App\Models\Company;
+use App\Models\Lead;
+use App\Models\LeadActivity;
+use App\Models\LeadPipeline;
 use App\Models\RecordDisclosure;
 use App\Models\SecurityAuditEvent;
+use App\Models\User;
 use App\Services\Security\SecurityAuditLogger;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class RecordsCenterTest extends TestCase
@@ -90,6 +96,59 @@ class RecordsCenterTest extends TestCase
             'report' => 'security-events',
             'action' => RecordDisclosure::ACTION_VIEW,
         ]);
+    }
+
+    public function test_crm_lead_timeline_report_opens_with_company_names(): void
+    {
+        $admin = Admin::create([
+            'name' => 'Ops Admin',
+            'email' => 'admin@example.com',
+            'password' => 'StrongPass123!',
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        $company = Company::query()->create([
+            'company_id' => strtoupper(Str::random(10)),
+            'name' => 'Records CRM Company',
+            'country' => 'NG',
+            'team_size' => '11-50',
+            'use_case' => 'Operations management',
+            'status' => 'active',
+            'activated_at' => now(),
+        ]);
+
+        $owner = User::factory()->createOne(['is_active' => true]);
+        $company->users()->attach($owner->id, ['role' => 'owner', 'joined_at' => now()]);
+
+        $pipelineId = (int) LeadPipeline::query()->create([
+            'company_id' => $company->id,
+            'name' => 'Default Pipeline',
+            'is_default' => true,
+        ])->id;
+
+        $lead = Lead::query()->create([
+            'company_id' => $company->id,
+            'pipeline_id' => $pipelineId,
+            'created_by_user_id' => $owner->id,
+            'name' => 'Records Lead',
+            'status' => 'new',
+        ]);
+
+        LeadActivity::query()->create([
+            'lead_id' => $lead->id,
+            'company_id' => $company->id,
+            'created_by_user_id' => $owner->id,
+            'type' => 'note',
+            'title' => 'Timeline entry for records',
+            'happened_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.records.show', 'crm'))
+            ->assertOk()
+            ->assertSee('Timeline entry for records')
+            ->assertSee('Records CRM Company');
     }
 
     public function test_date_filtered_export_returns_only_that_range_and_records_the_disclosure(): void
