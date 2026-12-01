@@ -4,6 +4,7 @@ import { useClientMounted } from '@/lib/use-client-mounted';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import { SAVED_LOCATION_TYPES } from '@/lib/map/locationTypes';
 import { useCrmLabels } from '@/features/crm';
 import { PlaceAutocompleteField } from './PlaceAutocompleteField';
@@ -130,7 +131,8 @@ export function SaveLocationSheet({
   return createPortal(
     <div className="fixed inset-0 z-[60000] flex items-end justify-center font-sans">
       <div className="absolute inset-0 bg-[#051014]/70" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
+      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3" />
         <div className="sticky top-0 bg-[#0B3343] px-5 pt-5 pb-3 flex items-center justify-between border-b border-white/10">
           <h3 className="font-bold text-lg text-white">Save place</h3>
           <button
@@ -292,7 +294,7 @@ export function SaveLocationSheet({
             </button>
           </div>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>,
     document.body
   );

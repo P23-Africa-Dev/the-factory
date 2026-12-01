@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { taskApi } from '@/features/tasks/api';
 import { taskKeys } from '@/features/tasks/queryKeys';
 import { taskKeys as managerTaskKeys } from '@/manager/features/tasks/queryKeys';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 type Status = 'pending' | 'in_progress' | 'paused' | 'resumed' | 'completed' | 'cancelled';
 export type ChecklistTask = {
@@ -133,7 +134,8 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
           onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setEditing(null); } }}
         >
           <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" onClick={() => setEditing(null)} />
-          <div
+          <SwipeableSheet
+            onClose={() => setEditing(null)}
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-subtask-heading"
@@ -197,7 +199,7 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
                 Save Subtask
               </button>
             </div>
-          </div>
+          </SwipeableSheet>
         </div>,
         document.body,
       )}

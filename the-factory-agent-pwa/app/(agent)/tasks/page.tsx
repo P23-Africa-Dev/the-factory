@@ -1,6 +1,7 @@
 'use client';
 
 import { ProjectChecklist, TaskOverview, useChecklistTasks } from '@/features/tasks/components/ProjectChecklist';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -719,11 +720,13 @@ export default function TasksPage() {
       <AnimatePresence>
         {taskToDecline && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-8">
-            <motion.div
+            <div className="absolute inset-0" onClick={() => setTaskToDecline(null)} />
+            <SwipeableMotionSheet
+              onClose={() => setTaskToDecline(null)}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0B1E26] p-6 text-center shadow-2xl"
+              className="relative z-10 w-full max-w-sm rounded-3xl border border-white/10 bg-[#0B1E26] p-6 text-center shadow-2xl"
             >
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#FD6046]/15">
                 <AlertCircle className="text-[#FD6046]" size={28} />
@@ -756,7 +759,7 @@ export default function TasksPage() {
                   )}
                 </button>
               </div>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -781,11 +784,13 @@ export default function TasksPage() {
       <AnimatePresence>
         {taskToEdit && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-6">
-            <motion.div
+            <div className="absolute inset-0" onClick={() => setTaskToEdit(null)} />
+            <SwipeableMotionSheet
+              onClose={() => setTaskToEdit(null)}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md max-h-[85dvh] overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-[#0B1E26] p-5 text-white"
+              className="relative z-10 w-full max-w-md max-h-[85dvh] overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-[#0B1E26] p-5 text-white"
             >
               <h3 className="mb-4 text-lg font-bold font-sans">Edit Task</h3>
               <div className="space-y-3">
@@ -848,7 +853,7 @@ export default function TasksPage() {
                   {isSavingTask ? 'Saving...' : 'Save'}
                 </button>
               </div>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -856,11 +861,13 @@ export default function TasksPage() {
       <AnimatePresence>
         {taskToDelete && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-8">
-            <motion.div
+            <div className="absolute inset-0" onClick={() => setTaskToDelete(null)} />
+            <SwipeableMotionSheet
+              onClose={() => setTaskToDelete(null)}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0B1E26] p-6 text-center"
+              className="relative z-10 w-full max-w-sm rounded-3xl border border-white/10 bg-[#0B1E26] p-6 text-center"
             >
               <h3 className="mb-2 text-lg font-bold text-white font-sans">Delete Task</h3>
               <p className="mb-6 text-xs text-[#8F9098]">Delete &quot;{taskToDelete.title}&quot; permanently?</p>
@@ -884,7 +891,7 @@ export default function TasksPage() {
                   {isDeletingTask ? 'Deleting...' : 'Delete'}
                 </button>
               </div>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>

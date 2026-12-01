@@ -4,6 +4,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Crosshair, Loader2, LocateFixed, Search, X } from 'lucide-react';
 import { useClientMounted } from '@/lib/use-client-mounted';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 export type SavePlaceChoice = 'current' | 'pick' | 'search';
 
@@ -40,7 +41,8 @@ export function SavePlaceMenu({
   return createPortal(
     <div className="fixed inset-0 z-[60000] flex items-end justify-center font-sans" role="dialog" aria-modal="true" aria-label="Save a place">
       <div className="absolute inset-0 bg-[#051014]/60" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-t-3xl border-t border-white/10 bg-[#0B3343] pb-[calc(env(safe-area-inset-bottom,0px)+16px)] text-white shadow-2xl">
+      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md rounded-t-3xl border-t border-white/10 bg-[#0B3343] pb-[calc(env(safe-area-inset-bottom,0px)+16px)] text-white shadow-2xl">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3" />
         <div className="flex items-center justify-between px-5 pb-2 pt-5">
           <h3 className="text-lg font-bold">Save a place</h3>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 active:bg-white/10">
@@ -64,7 +66,7 @@ export function SavePlaceMenu({
             </button>
           ))}
         </div>
-      </div>
+      </SwipeableSheet>
     </div>,
     document.body,
   );

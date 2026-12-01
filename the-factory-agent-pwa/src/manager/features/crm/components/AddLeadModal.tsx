@@ -21,6 +21,7 @@ import {
   visibleLeadFieldsForCreate,
 } from '@/manager/features/crm/customFields';
 import { PwaAddLeadFieldSheet, PwaCustomFields } from './PwaCustomFields';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import { PwaFieldRequestsBanner } from './PwaFieldRequests';
 import type { LeadCustomFields } from '@/manager/features/crm';
 import { PwaProfileUrlInputs, isValidUrl, normalizeWebsite, parseProfileUrls } from './PwaProfileUrlInputs';
@@ -228,13 +229,15 @@ export function AddLeadModal({ visible, onClose, onSuccess }: AddLeadModalProps)
         <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/50 font-sans">
           <div className="absolute inset-0 z-0" onClick={handleClose} />
 
-          <motion.div
+          <SwipeableMotionSheet
+            onClose={handleClose}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 220 }}
             className="relative z-10 w-full max-w-md bg-[#0A1D25] rounded-t-3xl border-t border-white/10 px-6 pt-3 pb-8 max-h-[90vh] overflow-y-auto flex flex-col"
           >
+            <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-4 flex-shrink-0" />
             <h3 className="text-lg font-bold text-white mb-5">Add &amp; Assign New Lead</h3>
 
             <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-4 overflow-y-auto pb-4">
@@ -507,7 +510,7 @@ export function AddLeadModal({ visible, onClose, onSuccess }: AddLeadModalProps)
                 </button>
               </div>
             </form>
-          </motion.div>
+          </SwipeableMotionSheet>
           <PwaAddLeadFieldSheet
             visible={showFieldDialog}
             isAgentContext={false}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import {
   CalendarClock,
   CheckCircle2,
@@ -353,7 +354,8 @@ export function DailyPlanEditor({
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setEditingItemKey(null)}
           />
-          <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0B1E26] p-5 shadow-2xl z-10">
+          <SwipeableSheet onClose={() => setEditingItemKey(null)} className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0B1E26] p-5 shadow-2xl z-10">
+            <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3 sm:hidden" />
             <h4 className="text-sm font-bold text-white mb-4">Edit plan item</h4>
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1 text-[10px] text-white/60">
@@ -424,7 +426,7 @@ export function DailyPlanEditor({
             >
               Done
             </button>
-          </div>
+          </SwipeableSheet>
         </div>
       )}
     </div>
