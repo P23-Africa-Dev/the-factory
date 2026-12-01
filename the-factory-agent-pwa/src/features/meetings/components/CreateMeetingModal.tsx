@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import { MeetingForm } from './MeetingForm';
 import { CalendarStatusNotice } from './CalendarStatusNotice';
 import { useCreateMeeting, useCalendarStatus } from '../queries';
@@ -118,13 +119,15 @@ export function CreateMeetingModal({
       {open && (
         <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/50 font-sans">
           <div className="absolute inset-0 z-0" onClick={!isPending ? onClose : undefined} />
-          <motion.div
+          <SwipeableMotionSheet
+            onClose={!isPending ? onClose : undefined}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             className="relative z-10 w-full max-w-md max-h-[92vh] bg-[#0A1D25] rounded-t-[28px] border-t border-white/10 shadow-2xl flex flex-col"
           >
+            <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mt-3 shrink-0" />
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 flex-shrink-0">
               <button
                 type="button"
@@ -152,7 +155,7 @@ export function CreateMeetingModal({
                 />
               )}
             </div>
-          </motion.div>
+          </SwipeableMotionSheet>
         </div>
       )}
     </AnimatePresence>

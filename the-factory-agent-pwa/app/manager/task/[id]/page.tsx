@@ -1,6 +1,7 @@
 'use client';
 
 import { ProjectChecklist, useChecklistTasks } from '@/features/tasks/components/ProjectChecklist';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import React, { useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -421,11 +422,13 @@ export default function ManagerTaskDetailScreen() {
       <AnimatePresence>
         {reassignOpen && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-5">
-            <motion.div
+            <div className="absolute inset-0" onClick={() => setReassignOpen(false)} />
+            <SwipeableMotionSheet
+              onClose={() => setReassignOpen(false)}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="w-full max-w-sm bg-[#0D252F] border border-white/10 rounded-3xl p-6"
+              className="relative z-10 w-full max-w-sm bg-[#0D252F] border border-white/10 rounded-3xl p-6"
             >
               <h3 className="text-base font-bold text-white mb-1">Assign / Reassign Task</h3>
               <p className="text-xs text-white/60 mb-4 truncate">{task.title}</p>
@@ -462,7 +465,7 @@ export default function ManagerTaskDetailScreen() {
                   {assignTaskMutation.isPending ? 'Assigning…' : 'Assign'}
                 </button>
               </div>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>

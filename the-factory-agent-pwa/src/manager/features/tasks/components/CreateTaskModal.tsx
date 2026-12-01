@@ -20,6 +20,7 @@ import { reverseGeocode } from '@/lib/map/reverseGeocode';
 import { toast } from '@/lib/toast';
 import { useAgentIdentity } from '@/features/auth';
 import { validateTaskDescription, TASK_DESCRIPTION_MAX_LENGTH } from '../description';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 
 interface CreateTaskModalProps {
   isOpen: boolean;
@@ -210,11 +211,13 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
       {/* Modal Sheet */}
-      <motion.div
+      <SwipeableMotionSheet
+        onClose={onClose}
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         className="relative w-full max-w-lg bg-[#0B1E26]/95 border border-white/10 rounded-t-[24px] sm:rounded-[24px] p-6 max-h-[85vh] sm:max-h-[90vh] flex flex-col text-white z-10 overflow-hidden shadow-2xl"
       >
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3 sm:hidden shrink-0" />
         {/* Header */}
         <div className="flex items-center justify-between pb-2 border-b border-white/5 shrink-0 mb-4">
           <div>
@@ -469,7 +472,7 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
             </button>
           </div>
         </form>
-      </motion.div>
+      </SwipeableMotionSheet>
     </div>
   );
 }

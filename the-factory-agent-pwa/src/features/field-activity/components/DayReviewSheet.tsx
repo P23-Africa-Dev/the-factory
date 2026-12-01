@@ -8,6 +8,7 @@ import {
 } from '../queries';
 import { useFieldActivityReviewUi } from '../reviewUiStore';
 import { StopClassifyRow, useStopClassifier } from './StopClassifyRow';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 export function DayReviewSheet(): React.ReactElement | null {
   const open = useFieldActivityReviewUi((s) => s.dayReviewOpen);
@@ -29,7 +30,9 @@ export function DayReviewSheet(): React.ReactElement | null {
 
   return (
     <div className="fixed inset-0 z-[10020] flex items-end justify-center bg-black/70 px-0 sm:items-center sm:px-6">
-      <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#0B1E26] p-5 shadow-2xl sm:rounded-[28px]">
+      <div className="absolute inset-0" onClick={close} />
+      <SwipeableSheet onClose={close} className="relative z-10 max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#0B1E26] p-5 shadow-2xl sm:rounded-[28px]">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3 sm:hidden" />
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#75ADAF]">
@@ -91,7 +94,7 @@ export function DayReviewSheet(): React.ReactElement | null {
             Done
           </button>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>
   );
 }

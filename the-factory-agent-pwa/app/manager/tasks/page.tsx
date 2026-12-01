@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { ChecklistDraftFields, ProjectChecklist, TaskOverview, useChecklistTasks, type ChecklistStep } from '@/features/tasks/components/ProjectChecklist';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import React, { useState, useCallback, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { format } from 'date-fns';
@@ -1054,7 +1055,8 @@ function ManagerTasksContent() {
         {menuTask && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/60">
             <div className="absolute inset-0" onClick={() => setMenuTask(null)} />
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setMenuTask(null)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1112,7 +1114,7 @@ function ManagerTasksContent() {
                 <Trash2 size={16} />
                 <span>Delete Task</span>
               </button>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1121,11 +1123,13 @@ function ManagerTasksContent() {
       <AnimatePresence>
         {reassignModalTask && (
           <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/65 px-5">
-            <motion.div
+            <div className="absolute inset-0" onClick={() => setReassignModalTask(null)} />
+            <SwipeableMotionSheet
+              onClose={() => setReassignModalTask(null)}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="w-full max-w-sm bg-[#0D252F] border border-white/10 rounded-3xl p-6"
+              className="relative z-10 w-full max-w-sm bg-[#0D252F] border border-white/10 rounded-3xl p-6"
             >
               <h3 className="text-base font-bold text-white mb-1">Assign Task to Agent</h3>
               <p className="text-xs text-white/60 mb-4 truncate">{reassignModalTask.title}</p>
@@ -1162,7 +1166,7 @@ function ManagerTasksContent() {
                   {assignTaskMutation.isPending ? 'Assigning…' : 'Confirm'}
                 </button>
               </div>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1172,7 +1176,8 @@ function ManagerTasksContent() {
         {createModalOpen && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
             <div className="absolute inset-0" onClick={() => setCreateModalOpen(false)} />
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setCreateModalOpen(false)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1412,7 +1417,7 @@ function ManagerTasksContent() {
                   </button>
                 </div>
               </form>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1422,7 +1427,8 @@ function ManagerTasksContent() {
         {createKpiOpen && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
             <div className="absolute inset-0" onClick={() => setCreateKpiOpen(false)} />
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setCreateKpiOpen(false)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1558,7 +1564,7 @@ function ManagerTasksContent() {
                   </button>
                 </div>
               </form>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1576,7 +1582,13 @@ function ManagerTasksContent() {
                 setProjectDueDate('');
               }}
             />
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => {
+                setCreateProjectOpen(false);
+                setProjectName('');
+                setProjectDesc('');
+                setProjectDueDate('');
+              }}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
@@ -1642,7 +1654,7 @@ function ManagerTasksContent() {
                   </button>
                 </div>
               </form>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1652,7 +1664,8 @@ function ManagerTasksContent() {
         {editTask && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
             <div className="absolute inset-0" onClick={() => setEditTask(null)} />
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setEditTask(null)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1750,7 +1763,7 @@ function ManagerTasksContent() {
                   </button>
                 </div>
               </form>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1759,11 +1772,13 @@ function ManagerTasksContent() {
       <AnimatePresence>
         {deleteConfirmTask && (
           <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/65 px-5">
-            <motion.div
+            <div className="absolute inset-0" onClick={() => setDeleteConfirmTask(null)} />
+            <SwipeableMotionSheet
+              onClose={() => setDeleteConfirmTask(null)}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="w-full max-w-sm bg-[#0D252F] border border-white/10 rounded-3xl p-6 text-center"
+              className="relative z-10 w-full max-w-sm bg-[#0D252F] border border-white/10 rounded-3xl p-6 text-center"
             >
               <div className="w-12 h-12 rounded-full bg-[#E74C3C]/15 flex items-center justify-center mx-auto mb-3">
                 <Trash2 size={22} className="text-[#E74C3C]" />
@@ -1787,7 +1802,7 @@ function ManagerTasksContent() {
                   {deleteTask.isPending ? 'Deleting…' : 'Delete'}
                 </button>
               </div>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>
@@ -1797,7 +1812,8 @@ function ManagerTasksContent() {
         {selectedKpi && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
             <div className="absolute inset-0" onClick={() => setSelectedKpi(null)} />
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setSelectedKpi(null)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1908,7 +1924,7 @@ function ManagerTasksContent() {
                 <Trash2 size={14} />
                 Delete KPI
               </button>
-            </motion.div>
+            </SwipeableMotionSheet>
           </div>
         )}
       </AnimatePresence>

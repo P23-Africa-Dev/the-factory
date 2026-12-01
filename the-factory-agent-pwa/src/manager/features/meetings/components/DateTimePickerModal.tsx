@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 interface DateTimePickerModalProps {
   visible: boolean;
@@ -55,7 +56,7 @@ export function DateTimePickerModal({
       <div onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" />
 
       {/* Card */}
-      <div className="relative bg-[#0A1D25] border border-white/10 rounded-2xl w-full max-w-sm p-6 shadow-2xl z-10 flex flex-col gap-4 font-sans select-none text-white">
+      <SwipeableSheet onClose={onClose} className="relative bg-[#0A1D25] border border-white/10 rounded-2xl w-full max-w-sm p-6 shadow-2xl z-10 flex flex-col gap-4 font-sans select-none text-white">
         <h3 className="text-center font-bold text-sm text-white uppercase tracking-wider">{title}</h3>
 
         <div className="flex flex-col gap-2">
@@ -84,7 +85,7 @@ export function DateTimePickerModal({
             Confirm
           </button>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>
   );
 }

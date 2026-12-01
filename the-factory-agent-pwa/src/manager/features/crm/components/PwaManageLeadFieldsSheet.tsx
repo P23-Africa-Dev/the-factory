@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 
 import { toast } from '@/lib/toast';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import {
   useDeleteLeadField,
   useLeadFields,
@@ -47,7 +48,8 @@ export function PwaManageLeadFieldsSheet({
   return (
     <div className="fixed inset-0 z-[11000] flex items-end justify-center bg-black/50">
       <button type="button" className="absolute inset-0" aria-label="Close manage fields" onClick={onClose} />
-      <div className="relative z-10 max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#0A1D25] px-5 pb-8 pt-5">
+      <SwipeableSheet onClose={onClose} className="relative z-10 max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#0A1D25] px-5 pb-8 pt-4">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-bold text-white">Manage lead fields</h3>
           <button type="button" onClick={onClose} className="rounded-full bg-white/10 p-2 text-white">
@@ -153,7 +155,7 @@ export function PwaManageLeadFieldsSheet({
             ))}
           </ul>
         )}
-      </div>
+      </SwipeableSheet>
     </div>
   );
 }

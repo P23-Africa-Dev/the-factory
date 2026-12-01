@@ -3,6 +3,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { OverlayPortal } from '@/components/shared/OverlayPortal';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 /** Bottom sheet shell shared by the Drive preview, share and confirm views. */
 export function DriveSheet({
@@ -28,7 +29,8 @@ export function DriveSheet({
         onClick={onClose}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
       />
-      <div className="relative w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl bg-[#0B2733] border-t border-white/10 shadow-2xl pb-[env(safe-area-inset-bottom,0px)]">
+      <SwipeableSheet onClose={onClose} className="relative w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl bg-[#0B2733] border-t border-white/10 shadow-2xl pb-[env(safe-area-inset-bottom,0px)]">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3 shrink-0" />
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-white/10">
           <h2 id={headingId} className="text-sm font-semibold text-white truncate">
             {title}
@@ -44,7 +46,7 @@ export function DriveSheet({
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="px-5 py-3 border-t border-white/10">{footer}</div>}
-      </div>
+      </SwipeableSheet>
     </div>
     </OverlayPortal>
   );
@@ -69,7 +71,7 @@ export function DriveConfirmDialog({
     <OverlayPortal>
     <div className="fixed inset-0 z-[10060] flex items-center justify-center px-6" role="alertdialog" aria-modal="true" aria-labelledby="drive-confirm-title">
       <button type="button" aria-label="Cancel" onClick={onCancel} className="absolute inset-0 bg-black/70" />
-      <div className="relative w-full max-w-sm rounded-2xl bg-[#0B2733] border border-white/10 p-5 shadow-2xl">
+      <SwipeableSheet onClose={onCancel} className="relative w-full max-w-sm rounded-2xl bg-[#0B2733] border border-white/10 p-5 shadow-2xl">
         <h3 id="drive-confirm-title" className="text-base font-semibold text-white">
           {title}
         </h3>
@@ -92,7 +94,7 @@ export function DriveConfirmDialog({
             {busy ? 'Deleting…' : confirmLabel}
           </button>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>
     </OverlayPortal>
   );

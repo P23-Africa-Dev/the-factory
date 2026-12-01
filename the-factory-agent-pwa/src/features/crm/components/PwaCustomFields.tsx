@@ -7,6 +7,7 @@ import { toast } from '@/lib/toast';
 import { useCreateLeadField } from '../queries';
 import { isUniversalLeadField } from '../customFields';
 import type { LeadCustomFields, LeadFieldDefinition } from '../types';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Text' },
@@ -203,7 +204,8 @@ export function PwaAddLeadFieldSheet({
   return (
     <div className="fixed inset-0 z-[11000] flex items-end justify-center bg-black/50">
       <button type="button" className="absolute inset-0" aria-label="Close add field" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-t-3xl border-t border-white/10 bg-[#0A1D25] px-6 pb-8 pt-5">
+      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md rounded-t-3xl border-t border-white/10 bg-[#0A1D25] px-6 pb-8 pt-4">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
         <h3 className="mb-2 text-lg font-bold text-white">Add lead field</h3>
         <p className="mb-4 text-[11px] text-white/50">
           {makeUniversal && isAgentContext
@@ -257,7 +259,7 @@ export function PwaAddLeadFieldSheet({
             {createField.isPending ? 'Adding…' : 'Add field'}
           </button>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>
   );
 }
