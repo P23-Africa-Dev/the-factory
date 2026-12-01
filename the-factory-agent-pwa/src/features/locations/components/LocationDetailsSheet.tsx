@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock, Mail, MapPin, Navigation, Phone, X } from 'lucide-react';
 import { useBottomNavVisibility } from '@/components/shared/BottomNavVisibility';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import { getSavedLocationType, getSavedLocationTypeLabel } from '@/lib/map/locationTypes';
 import { SavedLocationTypeIcon } from '@/features/locations/components/SavedLocationTypeIcon';
 import type { SavedLocation } from '../types';
@@ -35,7 +36,8 @@ export function LocationDetailsSheet({
   return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-end justify-center font-sans">
       <div className="absolute inset-0 bg-[#051014]/60" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[85vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
+      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[85vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3" />
         <div className="sticky top-0 bg-[#0B3343] px-5 pt-5 pb-4 border-b border-white/10">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
@@ -127,7 +129,7 @@ export function LocationDetailsSheet({
             </button>
           )}
         </div>
-      </div>
+      </SwipeableSheet>
     </div>,
     document.body,
   );

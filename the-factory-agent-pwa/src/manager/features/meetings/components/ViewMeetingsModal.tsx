@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import { MeetingListItem } from './MeetingListItem';
 import { useMeetingNavigation } from '../navigation';
 import type { Meeting } from '../types';
@@ -40,7 +41,8 @@ export function ViewMeetingsModal({
       {open && (
         <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/50 font-sans">
           <div className="absolute inset-0 z-0" onClick={onClose} />
-          <motion.div
+          <SwipeableMotionSheet
+            onClose={onClose}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -123,7 +125,7 @@ export function ViewMeetingsModal({
                 </div>
               )}
             </div>
-          </motion.div>
+          </SwipeableMotionSheet>
         </div>
       )}
     </AnimatePresence>
