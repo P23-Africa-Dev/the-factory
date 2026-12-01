@@ -11,7 +11,7 @@ class DemoAiResponseService
         $normalized = strtolower(trim($userPrompt . ' ' . ($options['hint'] ?? '')));
 
         if (preg_match('/\bplan\s+my\s+day\b/i', $normalized) === 1) {
-            return 'I reviewed your schedule, KPIs, meetings, and pending work. Your prioritized daily plan is ready below — accept it to turn each segment into tasks for today.';
+            return 'I reviewed your schedule, KPIs, meetings, and pending work. Your prioritized daily plan is ready below. Accept it to turn each segment into tasks for today.';
         }
 
         if (preg_match('/\b(overdue|pending)\s+task/i', $normalized) === 1 || preg_match('/\btask/i', $normalized) === 1) {
@@ -43,7 +43,7 @@ class DemoAiResponseService
         }
 
         if (preg_match('/\b(hello|hi|hey|help)/i', $normalized) === 1) {
-            return 'Hello! I am ELY, your AI assistant. In this demo workspace you can explore daily planning, tasks, CRM, meetings, KPIs, and live map tracking — all without using paid AI credits.';
+            return 'Hello! I am ELY, your AI assistant. In this demo workspace you can explore daily planning, tasks, CRM, meetings, KPIs, and live map tracking, all without using paid AI credits.';
         }
 
         if ($purpose === 'analyst' || $purpose === 'report') {

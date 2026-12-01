@@ -129,6 +129,13 @@ export interface JourneyCard {
   unknown_stop_count: number;
   travel_efficiency: number | null;
   narrative: string | null;
+  /** Field trips: when it ran, report state, and the place it was started toward. */
+  source?: 'field_trip' | 'attendance';
+  started_at?: string | null;
+  ended_at?: string | null;
+  end_reason?: string | null;
+  report_status?: 'none' | 'due' | 'submitted' | null;
+  destination?: { name: string; address?: string | null; latitude: number; longitude: number } | null;
 }
 
 export interface JourneyHistoryResponse {

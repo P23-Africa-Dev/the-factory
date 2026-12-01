@@ -40,7 +40,7 @@ const GPS_LABEL = {
   waiting: 'Waiting for GPS…',
   good: 'GPS good',
   weak: 'GPS weak',
-  lost: 'GPS lost — keep the app open',
+  lost: 'GPS lost. Keep the app open',
 } as const;
 
 function useOnline(): boolean {
@@ -182,6 +182,11 @@ export function FieldTripCard({
             </div>
             <span className="font-mono text-[18px] font-semibold tabular-nums">{formatElapsed(elapsed)}</span>
           </div>
+          {(trip.local.destination ?? server?.destination) && (
+            <p className="mt-1 truncate text-[13px] font-semibold text-white">
+              Trip to {(trip.local.destination ?? server?.destination)?.name}
+            </p>
+          )}
           <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-white/70">
             {server ? `${formatDistance(server.distance_meters)} · ${plural(server.stop_count, 'stop')}` : 'Recording your route'}
             <span aria-hidden>·</span>

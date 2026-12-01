@@ -59,9 +59,9 @@ export function ImportFailedRowEditor({
             <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <p className="text-[12px] font-semibold text-gray-600">Row {row.row_index}</p>
                 {row.server_error ? (
-                    <span className="text-[11px] text-gray-500">— not a problem with your data</span>
+                    <span className="text-[11px] text-gray-500">Not a problem with your data</span>
                 ) : fixed ? (
-                    <span className="text-[11px] font-medium text-emerald-600">Looks good — ready to retry</span>
+                    <span className="text-[11px] font-medium text-emerald-600">Looks good. Ready to retry</span>
                 ) : badFields.length > 0 ? (
                     <span className="text-[11px] text-red-600">
                         Fix {badFields.length === 1 ? "1 field" : `${badFields.length} fields`}: {badFields.map((f) => f.label).join(", ")}

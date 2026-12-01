@@ -170,7 +170,7 @@ export default function InsightPage() {
       <header className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-[#0B1215]">Field Activity Intelligence</h1>
         <p className="text-slate-600 max-w-2xl text-sm">
-          Track field trips, travel efficiency, visit coverage and team performance — and turn field
+          Track field trips, travel efficiency, visit coverage and team performance, and turn field
           trips on or off for your organization.
         </p>
       </header>

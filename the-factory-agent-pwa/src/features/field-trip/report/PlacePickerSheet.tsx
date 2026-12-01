@@ -11,6 +11,7 @@ import { reverseGeocode } from '@/lib/map/reverseGeocode';
 import { OverlayPortal } from '@/components/shared/OverlayPortal';
 import { PlaceAutocompleteField } from '@/features/locations/components/PlaceAutocompleteField';
 import { metersBetween } from './rules';
+import { shortPlusCode } from './place';
 
 export interface PickedPlace {
   latitude: number;
@@ -179,6 +180,7 @@ export function PlacePickerSheet({
           <p className="min-h-[20px] text-[13px] font-medium">
             {resolving ? <Loader2 size={14} className="inline animate-spin" /> : address || `${center.lat.toFixed(5)}, ${center.lng.toFixed(5)}`}
           </p>
+          <p className="text-[11px] text-white/50">Plus code {shortPlusCode(center.lat, center.lng)}</p>
           <button
             type="button"
             onClick={() => onPick({ latitude: center.lat, longitude: center.lng, address })}

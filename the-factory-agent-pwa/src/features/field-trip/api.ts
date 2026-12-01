@@ -1,6 +1,6 @@
 import { client } from '@/lib/api/client';
 import { getActiveCompanyId } from '@/lib/storage/stores';
-import type { FieldTripCurrent, FieldTripDto, FieldTripPointPayload, TripPosition } from './types';
+import type { FieldTripCurrent, FieldTripDto, FieldTripPointPayload, TripDestination, TripPosition } from './types';
 
 function unwrap<T>(raw: unknown): T {
   const wrapped = raw as { data?: unknown };
@@ -32,12 +32,14 @@ export const fieldTripApi = {
     clientTripId: string;
     startedAt: string;
     position: TripPosition | null;
+    destination?: TripDestination | null;
   }): Promise<{ trip: FieldTripDto; created: boolean }> => {
     const res = await client.post('/field-trips', {
       company_id: getActiveCompanyId() ?? undefined,
       client_trip_id: input.clientTripId,
       ...positionBody(input.position),
       recorded_at: input.position?.recordedAt ?? input.startedAt,
+      ...(input.destination ? { destination: input.destination } : {}),
     });
     return unwrap<{ trip: FieldTripDto; created: boolean }>(res.data);
   },

@@ -131,7 +131,7 @@ export default function AgentSyncQueuePage() {
           {lastFailed ? (
             <div className="mt-1">
               Last failed sync: {new Date(lastFailed.updatedAt).toLocaleString()}
-              {lastFailed.lastError ? ` — ${lastFailed.lastError}` : ''}
+              {lastFailed.lastError ? `: ${lastFailed.lastError}` : ''}
             </div>
           ) : null}
         </div>

@@ -646,7 +646,7 @@ class ElyAgent
                 .' (attachment_id '.(string) $context->page['attachment_id'].'). For a lead list, run crm.import_preview, then crm.import_leads after the user agrees.';
         }
 
-        return implode("\n", $lines);
+        return \App\Support\AiWritingStyle::apply(implode("\n", $lines));
     }
 
     private function localNow(ToolContext $context): string

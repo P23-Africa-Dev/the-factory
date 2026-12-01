@@ -70,7 +70,7 @@ export function ActiveTrackingProvider({
             lastErrorToastAt = now;
             const message =
               (err as { message?: string })?.message ??
-              "Location update failed — retrying in the background.";
+              "Location update failed. Retrying in the background.";
             toast.error("Tracking issue", { description: message });
           }),
         onStopped:

@@ -1300,6 +1300,7 @@ export function LeadDetailsScreen({ basePath }: { basePath: "/admin" | "/agent" 
               <div className="mt-8 border-t border-gray-100 pt-6">
                 <h3 className="mb-4 text-[14px] font-semibold text-[#0B1215]">Custom fields</h3>
                 <LeadCustomFieldsEditor
+                  variant="detail"
                   fields={visibleCustomFields}
                   values={isEditing ? editForm.customFields : formValuesFromLead(visibleCustomFields, leadData.custom_fields)}
                   disabled={!isEditing}

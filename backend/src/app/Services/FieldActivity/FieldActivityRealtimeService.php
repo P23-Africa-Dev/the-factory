@@ -103,6 +103,7 @@ class FieldActivityRealtimeService
                 'latitude' => (float) $stop->latitude,
                 'longitude' => (float) $stop->longitude,
                 'address' => $stop->address,
+                'place' => $stop->placePayload(),
                 'duration_seconds' => (int) $stop->duration_seconds,
                 'classification' => $stop->classification?->value,
                 'match_type' => $stop->match_type?->value,

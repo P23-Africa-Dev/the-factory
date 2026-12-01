@@ -49,6 +49,7 @@ class FieldStop extends Model
         'original_latitude',
         'original_longitude',
         'original_address',
+        'place',
     ];
 
     public const SOURCE_DETECTED = 'detected';
@@ -83,7 +84,31 @@ class FieldStop extends Model
             'recorded_at' => 'datetime',
             'original_latitude' => 'float',
             'original_longitude' => 'float',
+            // {precision, plus_code, plus_code_full, locality, landmark{name, distance_m}, source, resolved_at}
+            'place' => 'array',
         ];
+    }
+
+    /** Google Maps link to the exact recorded spot. */
+    public function mapsUrl(): string
+    {
+        return \App\Services\FieldActivity\StopPlaceResolver::mapsUrl((float) $this->latitude, (float) $this->longitude);
+    }
+
+    /**
+     * What apps show for the place: the stored details plus a plus code for any
+     * stop (older stops have no stored place yet).
+     *
+     * @return array<string, mixed>
+     */
+    public function placePayload(): array
+    {
+        $place = is_array($this->place) ? $this->place : [];
+        $place['plus_code'] ??= \App\Support\PlusCode::short((float) $this->latitude, (float) $this->longitude);
+        $place['precision'] ??= null;
+        $place['landmark'] ??= null;
+
+        return $place;
     }
 
     /** The person recorded what they did here (or attached something): never auto-delete it. */

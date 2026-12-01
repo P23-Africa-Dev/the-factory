@@ -262,7 +262,7 @@ export const useTrackingWebSocket = (): void => {
       setWsStatus('error');
       console.warn(
         '[tracking-ws] connection error',
-        '— reason: WebSocket relay unreachable or auth rejected.',
+        'Reason: WebSocket relay unreachable or auth rejected.',
         'suggested fix: verify TRACKING_WS_URL and that the realtime relay is running.',
       );
     };

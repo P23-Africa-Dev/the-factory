@@ -122,6 +122,24 @@ class MapCreditServiceTest extends TestCase
         $this->assertSame(1000.0, (float) $record->lifetime_topped_up);
     }
 
+    public function test_control_dashboard_topup_counts_as_a_topup(): void
+    {
+        ['company' => $company] = $this->createCompanyWithOwner();
+        $this->activateCompanySubscription($company, 'up_to_5');
+        $service = $this->service();
+        $admin = \App\Models\Admin::query()->create([
+            'name' => 'Control', 'email' => 'control@example.test', 'password' => 'StrongPass123!',
+            'role' => 'super_admin', 'is_active' => true,
+        ]);
+
+        $service->adminAdjust($company->fresh(), 500, $admin, 'top up');
+        $service->adminAdjust($company->fresh(), -100, $admin, 'correction');
+
+        $record = CompanyMapCredit::query()->where('company_id', $company->id)->first();
+        $this->assertSame(400.0, (float) $record->topup_credits);
+        $this->assertSame(500.0, (float) $record->lifetime_topped_up);
+    }
+
     public function test_percent_change_changes_allocation(): void
     {
         ['company' => $company] = $this->createCompanyWithOwner();

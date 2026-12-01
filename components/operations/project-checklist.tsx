@@ -349,8 +349,9 @@ function SortableSubtaskItem({
 
       <div className="min-w-0 flex-1">
         <span
+          title={compact ? item.title : undefined}
           className={`block font-medium break-words transition-colors ${
-            compact ? "text-[12px] leading-tight" : "text-[12.5px] leading-snug"
+            compact ? "text-[12px] leading-tight line-clamp-1" : "text-[12.5px] leading-snug"
           } ${
             item.isCompleted ? "line-through text-gray-400" : "text-[#0B1215]"
           }`}

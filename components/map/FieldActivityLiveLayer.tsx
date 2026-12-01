@@ -20,6 +20,7 @@ import {
   buildFieldTripAgentPopupHtml,
   buildFieldTripStopPopupHtml,
 } from "@/lib/tracking/field-trip-popups";
+import { stopPlaceLine } from "@/lib/tracking/stop-place";
 
 type GooglePolyline = {
   setMap: (map: unknown) => void;
@@ -162,6 +163,9 @@ export function FieldActivityLiveLayer({
       durationSeconds: stop?.duration_seconds ?? null,
       recordStatus: stop?.record_status ?? null,
       outcome: stop?.outcome ?? null,
+      placeLine: stop ? stopPlaceLine(stop.address, stop.place) : null,
+      latitude: stop?.latitude ?? null,
+      longitude: stop?.longitude ?? null,
     });
   };
 

@@ -167,6 +167,8 @@ export function TaskCardView({
     item.statusLabel !== "Completed" &&
     !cancelled;
 
+  const isExpanded = showAllSubtasks || isAddingSubtask;
+
   return (
     <div
       ref={setNodeRef}
@@ -174,7 +176,9 @@ export function TaskCardView({
       {...attributes}
       {...listeners}
       className={`
-        group relative bg-white rounded-[22px] p-3.5 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-2.5
+        group relative bg-white rounded-[22px] px-3.5 py-3 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-1.5 ${
+          isExpanded ? 'min-h-[308px]' : 'h-[308px]'
+        }
         cursor-pointer transition-all duration-200 select-none mb-2.5
         ${isDragging ? 'opacity-50 scale-105 z-50 shadow-xl cursor-grabbing' : 'hover:shadow-md hover:-translate-y-0.5'}
       `}
@@ -207,8 +211,12 @@ export function TaskCardView({
         ) : null}
       </div>
       <div>
-        <h4 className="text-[#0B1215] font-bold text-[14px] leading-snug tracking-tight pr-10">{item.label}</h4>
-        <p className="text-gray-400 text-[12px] leading-snug mt-0.5 line-clamp-2">{item.description}</p>
+        <h4 className="text-[#0B1215] font-bold text-[13.5px] leading-tight tracking-tight pr-10 truncate" title={item.label}>
+          {item.label}
+        </h4>
+        <p className="text-gray-400 text-[11.5px] leading-tight mt-0.5 truncate" title={item.description}>
+          {item.description}
+        </p>
       </div>
 
       {(item.isObserver || (item.observers?.length ?? 0) > 0) && (
@@ -234,9 +242,9 @@ export function TaskCardView({
           {creationAge && <span className="text-gray-400 shrink-0">{creationAge}</span>}
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#0B1215] font-bold text-[12px]">Location</span>
+            <span className="text-[#0B1215] font-bold text-[11.5px]">Location</span>
             {item.hasTrackableLocation ? (
               <button
                 onClick={(e) => {
@@ -251,8 +259,11 @@ export function TaskCardView({
               creationAge && <span className="text-gray-400 text-[10.5px] shrink-0">{creationAge}</span>
             )}
           </div>
-          <div className="flex items-end justify-between gap-2">
-            <span className="text-[11.5px] leading-snug text-gray-500 underline decoration-gray-300 underline-offset-2 line-clamp-2 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-[11px] leading-snug text-gray-500 underline decoration-gray-300 underline-offset-2 truncate flex-1"
+              title={displayLocation}
+            >
               {displayLocation}
             </span>
             {item.hasTrackableLocation && creationAge && (
@@ -262,256 +273,254 @@ export function TaskCardView({
         </div>
       )}
 
-      {checklist && (
-        <div className="space-y-2 border-t border-gray-100 pt-2.5">
-          {hasChecklistBody && (
-            <div
-              className="space-y-1.5"
-              onClick={(event) => event.stopPropagation()}
-              onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded-md ${
-                      allSubtasksDone
-                        ? "bg-[#3AB37E]/15 text-[#238859]"
-                        : "bg-[#094B5C]/10 text-[#094B5C]"
+      {checklist && hasChecklistBody && (
+        <div
+          className="space-y-1.5 border-t border-gray-100 pt-2"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`inline-flex h-5 w-5 items-center justify-center rounded-md ${
+                  allSubtasksDone
+                    ? "bg-[#3AB37E]/15 text-[#238859]"
+                    : "bg-[#094B5C]/10 text-[#094B5C]"
+                }`}
+              >
+                <ListChecks size={11} />
+              </span>
+              <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-dash-dark">
+                Checklist{" "}
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    allSubtasksDone
+                      ? "bg-[#3AB37E]/15 text-[#238859]"
+                      : "bg-[#094B5C]/10 text-[#094B5C]"
+                  }`}
+                >
+                  {completedSubtasks}/{totalSubtasks}
+                </span>
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {totalSubtasks > 0 && (
+                <div
+                  className="h-1 w-10 overflow-hidden rounded-full bg-gray-100"
+                  aria-hidden="true"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      allSubtasksDone ? "bg-[#3AB37E]" : "bg-[#094B5C]"
+                    }`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              )}
+              <button
+                type="button"
+                aria-expanded={isChecklistOpen}
+                aria-label={isChecklistOpen ? "Collapse checklist" : "Expand checklist"}
+                onClick={() => setIsChecklistOpen((prev) => !prev)}
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F7F9] text-[#094B5C] transition-colors hover:bg-[#094B5C]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#094B5C]"
+              >
+                <ChevronUp
+                  size={13}
+                  aria-hidden="true"
+                  className={`transition-transform duration-200 ${
+                    isChecklistOpen ? "rotate-0" : "rotate-180"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {isChecklistOpen && (
+            <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-[#F4F7F9]">
+              {totalSubtasks > 0 && (
+                <ChecklistRows
+                  compact
+                  subtasks={visibleSubtasks}
+                  userId={checklistUserId ?? ""}
+                  creatorId={checklist.creatorId}
+                  locked={cancelled}
+                  onToggle={
+                    onToggleSubtask ? (id) => onToggleSubtask(item.id, id) : undefined
+                  }
+                  onReorder={
+                    onReorderSubtasks && canManageSubtasks && (showAllSubtasks || totalSubtasks <= 1)
+                      ? (nextSubtasks) => onReorderSubtasks(item.id, nextSubtasks)
+                      : undefined
+                  }
+                />
+              )}
+
+              {totalSubtasks > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllSubtasks((prev) => !prev)}
+                  className="flex w-full items-center justify-center gap-1 border-t border-gray-200/80 bg-white/60 px-2.5 py-1 text-[11px] font-semibold text-[#094B5C] transition-colors hover:bg-[#E2ECF1] cursor-pointer"
+                >
+                  <span>{showAllSubtasks ? "Show less" : `Show ${hiddenSubtaskCount} more`}</span>
+                </button>
+              )}
+
+              {onAddSubtask && canManageSubtasks && (
+                isAddingSubtask ? (
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const trimmed = subtaskDraft.trim();
+                      if (!trimmed) return;
+                      onAddSubtask(item.id, trimmed);
+                      setShowAllSubtasks(true);
+                      setSubtaskDraft("");
+                      subtaskInputRef.current?.focus();
+                    }}
+                    className={`flex items-center gap-2 bg-white px-2.5 py-1.5 ${
+                      totalSubtasks > 0 ? "border-t border-gray-100" : ""
                     }`}
                   >
-                    <ListChecks size={11} />
-                  </span>
-                  <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-dash-dark">
-                    Checklist{" "}
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        allSubtasksDone
-                          ? "bg-[#3AB37E]/15 text-[#238859]"
-                          : "bg-[#094B5C]/10 text-[#094B5C]"
-                      }`}
-                    >
-                      {completedSubtasks}/{totalSubtasks}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {totalSubtasks > 0 && (
-                    <div
-                      className="h-1 w-10 overflow-hidden rounded-full bg-gray-100"
                       aria-hidden="true"
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-300 bg-white"
+                    />
+                    <input
+                      ref={subtaskInputRef}
+                      type="text"
+                      autoFocus
+                      value={subtaskDraft}
+                      onChange={(event) => setSubtaskDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          event.preventDefault();
+                          setSubtaskDraft("");
+                          setIsAddingSubtask(false);
+                        }
+                      }}
+                      placeholder="Add a subtask..."
+                      aria-label="New subtask title"
+                      className="min-w-0 flex-1 bg-transparent text-[12px] font-medium text-[#0B1215] placeholder:text-gray-400 outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!subtaskDraft.trim()}
+                      className="rounded-md bg-[#094B5C] px-2 py-0.5 text-[10.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          allSubtasksDone ? "bg-[#3AB37E]" : "bg-[#094B5C]"
-                        }`}
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    aria-expanded={isChecklistOpen}
-                    aria-label={isChecklistOpen ? "Collapse checklist" : "Expand checklist"}
-                    onClick={() => setIsChecklistOpen((prev) => !prev)}
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F7F9] text-[#094B5C] transition-colors hover:bg-[#094B5C]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#094B5C]"
-                  >
-                    <ChevronUp
-                      size={13}
-                      aria-hidden="true"
-                      className={`transition-transform duration-200 ${
-                        isChecklistOpen ? "rotate-0" : "rotate-180"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-
-              {isChecklistOpen && (
-                <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-[#F4F7F9]">
-                  {totalSubtasks > 0 && (
-                    <ChecklistRows
-                      compact
-                      subtasks={visibleSubtasks}
-                      userId={checklistUserId ?? ""}
-                      creatorId={checklist.creatorId}
-                      locked={cancelled}
-                      onToggle={
-                        onToggleSubtask ? (id) => onToggleSubtask(item.id, id) : undefined
-                      }
-                      onReorder={
-                        onReorderSubtasks && canManageSubtasks && (showAllSubtasks || totalSubtasks <= 1)
-                          ? (nextSubtasks) => onReorderSubtasks(item.id, nextSubtasks)
-                          : undefined
-                      }
-                    />
-                  )}
-
-                  {totalSubtasks > 1 && (
+                      Add
+                    </button>
                     <button
                       type="button"
-                      onClick={() => setShowAllSubtasks((prev) => !prev)}
-                      className="flex w-full items-center justify-center gap-1 border-t border-gray-200/80 bg-white/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#094B5C] transition-colors hover:bg-[#E2ECF1] cursor-pointer"
+                      aria-label="Cancel adding subtask"
+                      onClick={() => {
+                        setSubtaskDraft("");
+                        setIsAddingSubtask(false);
+                      }}
+                      className="rounded-md p-0.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
                     >
-                      <span>{showAllSubtasks ? "Show less" : `Show ${hiddenSubtaskCount} more`}</span>
+                      <X size={12} aria-hidden="true" />
                     </button>
-                  )}
-
-                  {onAddSubtask && canManageSubtasks && (
-                    isAddingSubtask ? (
-                      <form
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const trimmed = subtaskDraft.trim();
-                          if (!trimmed) return;
-                          onAddSubtask(item.id, trimmed);
-                          setShowAllSubtasks(true);
-                          setSubtaskDraft("");
-                          subtaskInputRef.current?.focus();
-                        }}
-                        className={`flex items-center gap-2 bg-white px-2.5 py-1.5 ${
-                          totalSubtasks > 0 ? "border-t border-gray-100" : ""
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-300 bg-white"
-                        />
-                        <input
-                          ref={subtaskInputRef}
-                          type="text"
-                          autoFocus
-                          value={subtaskDraft}
-                          onChange={(event) => setSubtaskDraft(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Escape") {
-                              event.preventDefault();
-                              setSubtaskDraft("");
-                              setIsAddingSubtask(false);
-                            }
-                          }}
-                          placeholder="Add a subtask..."
-                          aria-label="New subtask title"
-                          className="min-w-0 flex-1 bg-transparent text-[12px] font-medium text-[#0B1215] placeholder:text-gray-400 outline-none"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!subtaskDraft.trim()}
-                          className="rounded-md bg-[#094B5C] px-2 py-0.5 text-[10.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                        >
-                          Add
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Cancel adding subtask"
-                          onClick={() => {
-                            setSubtaskDraft("");
-                            setIsAddingSubtask(false);
-                          }}
-                          className="rounded-md p-0.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
-                        >
-                          <X size={12} aria-hidden="true" />
-                        </button>
-                      </form>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setIsAddingSubtask(true)}
-                        className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[11.5px] font-medium text-gray-500 transition-colors hover:bg-[#E2ECF1] hover:text-[#094B5C] ${
-                          totalSubtasks > 0 ? "border-t border-gray-200/80 bg-white/80" : "bg-[#F4F7F9]"
-                        }`}
-                      >
-                        <Plus size={12} strokeWidth={2.2} className="text-[#094B5C]" aria-hidden="true" />
-                        <span>Add subtask</span>
-                      </button>
-                    )
-                  )}
-                </div>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingSubtask(true)}
+                    className={`flex w-full items-center gap-2 px-2.5 py-1 text-left text-[11.5px] font-medium text-gray-500 transition-colors hover:bg-[#E2ECF1] hover:text-[#094B5C] ${
+                      totalSubtasks > 0 ? "border-t border-gray-200/80 bg-white/80" : "bg-[#F4F7F9]"
+                    }`}
+                  >
+                    <Plus size={12} strokeWidth={2.2} className="text-[#094B5C]" aria-hidden="true" />
+                    <span>Add subtask</span>
+                  </button>
+                )
               )}
             </div>
           )}
-
-          <div
-            className={`flex items-center justify-between gap-2 ${
-              hasChecklistBody ? "border-t border-gray-100 pt-2" : ""
-            }`}
-          >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <Calendar
-                size={12}
-                aria-hidden="true"
-                className={dueOverdue ? "shrink-0 text-red-500" : "shrink-0 text-gray-400"}
-              />
-              {checklist.dueAt ? (
-                <p
-                  className={`truncate text-[11px] font-medium ${
-                    dueOverdue ? "text-red-600" : "text-gray-500"
-                  }`}
-                >
-                  Due <time dateTime={checklist.dueAt}>{formatChecklistDate(checklist.dueAt)}</time>
-                </p>
-              ) : (
-                <p className="truncate text-[11px] text-gray-400">No due date</p>
-              )}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2.5 text-gray-400">
-              <span
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500"
-                aria-label={`${commentCount} comment${commentCount === 1 ? "" : "s"}`}
-              >
-                <span>{commentCount}</span>
-                <MessageSquare size={12} aria-hidden="true" className="text-gray-400" />
-              </span>
-
-              {totalSubtasks > 0 && (
-                <span
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500"
-                  aria-label={`${completedSubtasks} of ${totalSubtasks} subtasks completed`}
-                >
-                  <span>{totalSubtasks}</span>
-                  <ListChecks size={12} aria-hidden="true" className="text-gray-400" />
-                </span>
-              )}
-
-              <ChevronRight
-                size={14}
-                aria-hidden="true"
-                className="text-gray-300 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#094B5C]"
-              />
-            </div>
-          </div>
         </div>
       )}
 
-      {canCompleteTask && (
-        <div
-          className="border-t border-gray-100 pt-2 -mt-0.5"
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <label className="group/complete flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#F4F7F9] hover:bg-[#3AB37E]/10 text-gray-500 hover:text-[#238859] transition-colors cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={false}
-              onChange={() => onMarkCompleted?.(item)}
-              className="sr-only"
-            />
-            <span
-              aria-hidden="true"
-              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-300 bg-white group-hover/complete:border-[#3AB37E] transition-colors"
+      {(checklist || canCompleteTask) && (
+        <div className="mt-auto space-y-1.5">
+          {checklist && (
+            <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Calendar
+                  size={12}
+                  aria-hidden="true"
+                  className={dueOverdue ? "shrink-0 text-red-500" : "shrink-0 text-gray-400"}
+                />
+                {checklist.dueAt ? (
+                  <p
+                    className={`truncate text-[11px] font-medium ${
+                      dueOverdue ? "text-red-600" : "text-gray-500"
+                    }`}
+                  >
+                    Due <time dateTime={checklist.dueAt}>{formatChecklistDate(checklist.dueAt)}</time>
+                  </p>
+                ) : (
+                  <p className="truncate text-[11px] text-gray-400">No due date</p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2.5 text-gray-400">
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500"
+                  aria-label={`${commentCount} comment${commentCount === 1 ? "" : "s"}`}
+                >
+                  <span>{commentCount}</span>
+                  <MessageSquare size={12} aria-hidden="true" className="text-gray-400" />
+                </span>
+
+                {totalSubtasks > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500"
+                    aria-label={`${completedSubtasks} of ${totalSubtasks} subtasks completed`}
+                  >
+                    <span>{totalSubtasks}</span>
+                    <ListChecks size={12} aria-hidden="true" className="text-gray-400" />
+                  </span>
+                )}
+
+                <ChevronRight
+                  size={14}
+                  aria-hidden="true"
+                  className="text-gray-300 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#094B5C]"
+                />
+              </div>
+            </div>
+          )}
+
+          {canCompleteTask && (
+            <div
+              className={checklist ? "" : "border-t border-gray-100 pt-2"}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
             >
-              <Check
-                size={10}
-                strokeWidth={3}
-                className="text-transparent group-hover/complete:text-[#3AB37E]/60 transition-colors"
-              />
-            </span>
-            <span className="text-[11.5px] font-semibold">Mark as completed</span>
-          </label>
+              <label className="group/complete flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#F4F7F9] hover:bg-[#3AB37E]/10 text-gray-500 hover:text-[#238859] transition-colors cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={false}
+                  onChange={() => onMarkCompleted?.(item)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-gray-300 bg-white group-hover/complete:border-[#3AB37E] transition-colors"
+                >
+                  <Check
+                    size={10}
+                    strokeWidth={3}
+                    className="text-transparent group-hover/complete:text-[#3AB37E]/60 transition-colors"
+                  />
+                </span>
+                <span className="text-[11.5px] font-semibold">Mark as completed</span>
+              </label>
+            </div>
+          )}
         </div>
       )}
     </div>

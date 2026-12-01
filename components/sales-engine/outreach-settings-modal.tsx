@@ -748,7 +748,7 @@ export function OutreachSettingsModal({ open, onClose }: OutreachSettingsModalPr
                   <section className="rounded-[16px] border border-[#ececec] p-4">
                     <p className="text-[13px] font-semibold">SMS</p>
                     <p className="mt-1 text-[10px] leading-[14px] text-[#616263]">
-                      SMS uses the platform Infobip sender. Pick Email or SMS when you send — one
+                      SMS uses the platform Infobip sender. Pick Email or SMS when you send, one
                       channel per outreach.
                     </p>
                     {senderSettings?.sms?.configured ? (

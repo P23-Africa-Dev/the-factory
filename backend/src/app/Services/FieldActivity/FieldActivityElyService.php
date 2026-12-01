@@ -635,7 +635,7 @@ class FieldActivityElyService
             'tool' => 'field.journey_history',
             'summary' => $count > 0
                 ? sprintf(
-                    'Found %d journey(s) for %s (%s–%s).',
+                    'Found %d journey(s) for %s (%s to %s).',
                     $count,
                     $agentLabel,
                     $data['summary']['from'] ?? '',

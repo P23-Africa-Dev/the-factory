@@ -125,8 +125,8 @@ export default function PrivacyPolicyPage() {
             , including the Limited Use requirements.
           </p>
           <p className="text-sm leading-7 text-[#4A5F64] sm:text-base">
-            Specifically, we do not use, transfer, or sell Google Workspace user data — whether raw, aggregated, derived,
-            or anonymized — to develop, train, or improve any foundational or generalized artificial intelligence or
+            Specifically, we do not use, transfer, or sell Google Workspace user data, whether raw, aggregated, derived,
+            or anonymized, to develop, train, or improve any foundational or generalized artificial intelligence or
             machine learning models. Our AI providers are engaged under terms that prohibit them from training their
             models on data submitted through their APIs. Human beings do not read your Google user data except with your
             affirmative consent, to investigate security issues or abuse, or where required by law.

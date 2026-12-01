@@ -108,7 +108,7 @@ export function PlaceAutocompleteField({
         setOpen(true);
         setSearched(true);
         setBusy(false);
-        setStatusNote("You're offline — place search needs a connection.");
+        setStatusNote("You're offline. Place search needs a connection.");
         return;
       }
 
@@ -154,21 +154,21 @@ export function PlaceAutocompleteField({
           setStatusNote(null);
         } else {
           setSuggestions([]);
-          setStatusNote("No places found — try a fuller address.");
+          setStatusNote("No places found. Try a fuller address.");
         }
         setOpen(true);
         setSearched(true);
         setBusy(false);
 
         if (results.length > 0 && creditBlockedRef.current) {
-          setStatusNote("Map credits low — some providers may be limited.");
+          setStatusNote("Map credits are low. Some providers may be limited.");
         }
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         if (requestId !== requestIdRef.current) return;
         setBusy(false);
         setSearched(true);
-        setStatusNote("Place search failed — try again.");
+        setStatusNote("Place search failed. Try again.");
       }
     },
     [limit, proximityLng, proximityLat],
@@ -308,7 +308,7 @@ export function PlaceAutocompleteField({
           )}
           {!busy && !resolving && suggestions.length === 0 && searched && value.trim().length >= 2 && (
             <li className="px-3 py-2 text-[12px] text-slate-400">
-              {statusNote ?? "No places found — try a fuller address."}
+              {statusNote ?? "No places found. Try a fuller address."}
             </li>
           )}
           {statusNote && suggestions.length > 0 && (

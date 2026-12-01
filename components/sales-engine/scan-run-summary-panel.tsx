@@ -46,7 +46,7 @@ export function ScanRunSummaryPanel({ run }: ScanRunSummaryPanelProps) {
       : `${possible} possible ${possible === 1 ? "opening" : "openings"} worth a look from your latest scan`;
   const description = hasOpenings
     ? "We only keep posts that are a real opening for what you're looking for."
-    : "We reviewed the latest conversations for what you're looking for and held back anything that wasn't a real opening. We'll keep listening — check back after the next scan.";
+    : "We reviewed the latest conversations for what you're looking for and held back anything that wasn't a real opening. We'll keep listening. Check back after the next scan.";
 
   return (
     <div className="mx-2 mb-2 rounded-[16px] bg-[#f8f8f8] px-4 py-3 text-[#09232d] shadow-[inset_0_0_0_1px_rgba(9,35,45,0.04)]">

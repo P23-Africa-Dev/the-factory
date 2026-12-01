@@ -8,6 +8,7 @@ import { TripRouteMap } from './TripRouteMap';
 import { readSession } from '@/session/sessionStore';
 import { AttachmentPicker } from '../report/AttachmentPicker';
 import { TripSummaryCard } from '../report/TripSummaryCard';
+import { StopPlaceDetails } from '../report/StopPlaceDetails';
 import { tripReviewPath } from '../report/paths';
 import { ACTIVITY_OPTIONS, OUTCOME_OPTIONS } from '../report/types';
 
@@ -151,6 +152,14 @@ export function JourneyDetailScreen({
                     {(stop.lead_name || stop.location_name) && (
                       <p className="mt-0.5 text-[12px] text-[#44AFCD]">{stop.lead_name || stop.location_name}</p>
                     )}
+                    <StopPlaceDetails
+                      compact
+                      address={stop.address}
+                      place={stop.location_status === 'corrected' ? null : stop.place}
+                      latitude={Number(stop.latitude)}
+                      longitude={Number(stop.longitude)}
+                      mapsUrl={stop.maps_url}
+                    />
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {stop.outcome && <span className="rounded-full bg-[#44AFCD]/15 px-2 py-0.5 text-[10px] text-[#44AFCD]">{OUTCOME[stop.outcome] ?? stop.outcome}</span>}
                       {stop.follow_up_at && <span className="rounded-full bg-[#FBBF24]/15 px-2 py-0.5 text-[10px] text-[#FBBF24]">Follow up {stop.follow_up_at}</span>}

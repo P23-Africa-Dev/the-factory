@@ -457,7 +457,7 @@ export function TerritoryLayer({
               persistMasterToggle(false);
             }
           }}
-          title={layerEnabled ? "Territories shown — click to manage" : "Show agent territories"}
+          title={layerEnabled ? "Territories shown. Click to manage" : "Show agent territories"}
           className={`flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold shadow-lg backdrop-blur transition-all active:scale-95 ${
             layerEnabled
               ? "border-slate-200 bg-[#0A192F] text-white"

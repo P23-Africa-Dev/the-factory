@@ -31,6 +31,23 @@ class SendStopDetectedNotificationJob implements ShouldQueue
 
     public function __construct(public readonly int $stopId) {}
 
+    /**
+     * "You've stopped at 12 Allen Ave" / "on Ilogbo Road" / "near F587+PFJ":
+     * where the person is, never a landmark that only happens to be nearby.
+     */
+    public static function title(FieldStop $stop): string
+    {
+        $address = trim((string) $stop->address);
+        $place = $stop->placePayload();
+        $text = match ($place['precision'] ?? null) {
+            'street' => "You've stopped on ".trim(explode(',', $address)[0]),
+            'area' => "You've stopped near ".trim((string) $place['plus_code'].(! empty($place['locality']) ? ' '.$place['locality'] : '')),
+            default => $address !== '' ? "You've stopped at ".$address : "You've stopped",
+        };
+
+        return mb_substr($text, 0, 110);
+    }
+
     public function handle(NotificationService $notifications): void
     {
         $stop = FieldStop::query()->find($this->stopId);
@@ -42,12 +59,11 @@ class SendStopDetectedNotificationJob implements ShouldQueue
             return;
         }
 
-        $place = trim((string) $stop->address);
         $notifications->notifyUser((int) $stop->user_id, [
             'company_id' => (int) $stop->company_id,
             'type' => 'field_trip.stop_detected',
             'category' => NotificationCategory::TRACKING->value,
-            'title' => $place !== '' ? "You've stopped near ".mb_substr($place, 0, 80) : "You've stopped",
+            'title' => self::title($stop),
             'message' => 'What are you doing here? Tap to record it in a few seconds.',
             'reference_type' => FieldStop::class,
             'reference_id' => (int) $stop->id,

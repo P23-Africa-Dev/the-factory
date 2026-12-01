@@ -1,6 +1,7 @@
 "use client";
 
 import type { TrackingHealth } from "@/lib/tracking/tracking-health";
+import type { StopPlace } from "@/lib/tracking/stop-place";
 
 import { apiRequest, ApiEnvelope, ApiRequestError } from "./onboarding";
 import { getSupportAwareApiTransport } from "@/lib/auth/support-session";
@@ -66,6 +67,9 @@ export type FieldStopDto = {
   classified_by: string | null;
   classified_at: string | null;
   lead_id: number | null;
+  /** Precision, plus code and nearest landmark; maps_url opens the exact spot. */
+  place?: StopPlace | null;
+  maps_url?: string | null;
   /** Trip report: what the person recorded at this stop (field trips). */
   source?: "detected" | "manual";
   outcome?: StopOutcome | null;
@@ -135,6 +139,8 @@ export type JourneyCard = {
   end_reason?: string | null;
   /** The phone's last tracking report (field trips only). */
   tracking_health?: TrackingHealth | null;
+  /** Field trips started from the map toward a place ("Trip to <name>"). */
+  destination?: { name: string; address?: string | null; latitude: number; longitude: number } | null;
   /** Field trips: the trip report and ELY's summary. */
   report_status?: TripReportStatus | null;
   report_submitted_at?: string | null;
@@ -154,6 +160,8 @@ export type JourneyTimelineEvent = {
   latitude?: number | null;
   longitude?: number | null;
   address?: string | null;
+  place?: StopPlace | null;
+  maps_url?: string | null;
   color: string;
   stop_id?: number;
   classification?: string | null;

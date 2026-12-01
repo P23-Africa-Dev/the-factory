@@ -27,6 +27,6 @@ final class ElySystemPromptTest extends TestCase
     {
         $this->assertSame('ELY', ElySystemPrompt::name());
         $this->assertSame("I'm ELY, your AI Assistant.", ElySystemPrompt::intro());
-        $this->assertSame('— ELY, your AI Assistant', trim((string) config('ely.signature')));
+        $this->assertSame('ELY, your AI Assistant', trim((string) config('ely.signature')));
     }
 }

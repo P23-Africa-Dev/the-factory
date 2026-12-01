@@ -57,7 +57,7 @@ final class KpiPlanDecomposer
 
             $candidates[] = [
                 'type' => 'kpi',
-                'title' => 'KPI: ' . $kpi->name . ' — ' . $chunkLabel,
+                'title' => 'KPI: ' . $kpi->name . ' · ' . $chunkLabel,
                 'reason' => $daysRemaining <= 7
                     ? sprintf('Today\'s slice (%d of %d working days left)', 1, $daysRemaining)
                     : 'Today\'s KPI progress target',

@@ -621,7 +621,7 @@ export function AttendanceViewAgent() {
             {/* Pagination */}
             <div className="shrink-0 flex items-center justify-between pt-5 mt-4 border-t border-gray-100">
               <p className="text-[12px] text-gray-400">
-                Showing {filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}–
+                Showing {filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1} to{' '}
                 {Math.min(currentPage * PAGE_SIZE, filtered.length)} of {filtered.length}
               </p>
               <div className="flex items-center gap-1">

@@ -33,11 +33,11 @@ export function LocationPermissionGate({
   const browser = detectBrowser();
 
   useEffect(() => {
-    console.log(LOG, "Mounted — checking permission (no browser prompt yet)");
+    console.log(LOG, "Mounted: checking permission (no browser prompt yet)");
     requestLocationPermission().then((state) => {
       console.log(LOG, "Initial permission state", { state });
       if (state === "granted") {
-        console.log(LOG, "Already granted — fetching position");
+        console.log(LOG, "Already granted: fetching position");
         setStage("requesting");
         getCurrentPosition()
           .then((reading) => {
@@ -57,7 +57,7 @@ export function LocationPermissionGate({
         console.warn(LOG, "Permission denied in browser settings");
         setStage("denied");
       } else {
-        console.log(LOG, "Showing in-app prompt — user must tap Allow to trigger browser dialog");
+        console.log(LOG, "Showing in-app prompt: user must tap Allow to trigger browser dialog");
         setStage("prompt");
       }
     });
@@ -65,7 +65,7 @@ export function LocationPermissionGate({
   }, []);
 
   const handleAllow = () => {
-    console.log(LOG, "User tapped Allow — calling getCurrentPosition (browser prompt may appear)");
+    console.log(LOG, "User tapped Allow: calling getCurrentPosition (browser prompt may appear)");
     setStage("requesting");
     getCurrentPosition()
       .then((reading) => {

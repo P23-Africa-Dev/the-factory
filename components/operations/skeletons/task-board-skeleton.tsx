@@ -1,6 +1,6 @@
 export function TaskCardSkeleton() {
   return (
-    <div className="bg-white rounded-[22px] p-3.5 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-3 animate-pulse mb-2.5">
+    <div className="bg-white rounded-[22px] px-3.5 py-3 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col gap-3 h-[308px] animate-pulse mb-2.5">
       <div>
         <div className="h-3.5 w-1/2 bg-gray-200 rounded-full" />
         <div className="h-2.5 w-3/4 bg-gray-100 rounded-full mt-1.5" />

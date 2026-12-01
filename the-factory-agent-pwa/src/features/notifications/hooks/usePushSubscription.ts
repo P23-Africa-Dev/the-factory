@@ -14,7 +14,7 @@ const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
 async function registerWebPushSubscription(platform: 'web' | 'android' = 'web'): Promise<PushSubscription | null> {
   if (!VAPID_PUBLIC_KEY || typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     if (!VAPID_PUBLIC_KEY) {
-      console.warn('[Push] NEXT_PUBLIC_VAPID_PUBLIC_KEY is not set — Web Push disabled');
+      console.warn('[Push] NEXT_PUBLIC_VAPID_PUBLIC_KEY is not set. Web Push disabled');
     }
     return null;
   }

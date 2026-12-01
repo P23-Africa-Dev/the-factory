@@ -11,7 +11,8 @@ import {
   ElyTaskActionFields,
   type ElyTaskDraft,
 } from "@/components/dashboard/ely-task-action-fields";
-import { formatAiMessageHtml, formatPlainAiMessage } from "@/lib/format-ai-message";
+import { elyPlainText } from "@/lib/ely/rich-text";
+import { ElyRichText } from "@/components/dashboard/ely-rich-text";
 import { ELY_INPUT_PLACEHOLDER, ELY_LANDING_HEADLINE, ELY_LANDING_SUBTEXT, ELY_NAME } from "@/lib/ely-brand";
 import type { CopilotChatContext, CopilotThreadSearchResult, ForecastHorizonDays, ForecastOverviewResponse } from "@/lib/api/copilot";
 import { enhanceCopilotEmailDraft, regenerateCopilotEmailDraft, searchCopilotThreads } from "@/lib/api/copilot";
@@ -675,7 +676,7 @@ export function AIChat({ open, onClose }: AIChatProps) {
 
   function handleCopy(id: string, content: string) {
     // Strip HTML tags for copying
-    const plainText = content.replace(/<[^>]*>?/gm, '');
+    const plainText = elyPlainText(content.replace(/<\/?u>/g, ''));
     navigator.clipboard.writeText(plainText).catch(() => { });
     setCopiedMap((prev) => ({ ...prev, [id]: true }));
     setTimeout(() => {
@@ -2467,7 +2468,7 @@ export function AIChat({ open, onClose }: AIChatProps) {
     try {
       const result = await runFileAnalysis(file, companyId ?? undefined);
       const rawSummary = String((result?.analysis as { summary?: string } | undefined)?.summary ?? "File analysis completed.");
-      setFileAnalysisResult(formatPlainAiMessage(rawSummary));
+      setFileAnalysisResult(rawSummary);
     } catch (err) {
       setIsAnalyzeFilePreviewOpen(false);
       toast.error(err instanceof Error ? err.message : "Failed to analyze file.");
@@ -3185,9 +3186,9 @@ export function AIChat({ open, onClose }: AIChatProps) {
                         </p>
                       </div>
                     ) : (
-                      <div
+                      <ElyRichText
+                        text={fileAnalysisResult}
                         className="text-[#B9E9DD] text-[13px] leading-relaxed ai-message-content"
-                        dangerouslySetInnerHTML={{ __html: formatAiMessageHtml(fileAnalysisResult) }}
                       />
                     )}
                   </div>
@@ -3297,7 +3298,7 @@ export function AIChat({ open, onClose }: AIChatProps) {
                       {forecastData.forecast.narrative && (
                         <div className="bg-[#1A3D4D] border border-[#355E73] rounded-lg p-4 mb-4">
                           <p className="text-[#88B3B5] text-[12px] uppercase tracking-wider font-semibold mb-2">Executive forecast</p>
-                          <p className="text-[#B9E9DD] text-[13px] leading-relaxed whitespace-pre-wrap">{forecastData.forecast.narrative}</p>
+                          <ElyRichText text={forecastData.forecast.narrative} className="text-[#B9E9DD] text-[13px] leading-relaxed" />
                         </div>
                       )}
 
@@ -3514,9 +3515,9 @@ export function AIChat({ open, onClose }: AIChatProps) {
                     /* AI message */
                     <div className="flex flex-col gap-3 max-w-[65%]">
                       <div className="bg-gradient-to-b from-[#333333] to-[#16384B] rounded-[20px] p-4 shadow-sm">
-                        <div
+                        <ElyRichText
+                          text={msg.content}
                           className="text-[#D0E2E3] text-[13px] leading-[1.7] ai-message-content font-light"
-                          dangerouslySetInnerHTML={{ __html: formatAiMessageHtml(msg.content) }}
                         />
                       </div>
                       {Array.isArray(msg.sources) && msg.sources.length > 0 && (

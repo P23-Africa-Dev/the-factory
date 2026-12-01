@@ -31,7 +31,9 @@ class EmailAccountResource extends JsonResource
             // while our host blocks outbound SMTP ports.
             'send_via_platform' => (bool) $this->send_via_platform,
             'platform_sender' => $this->provider === 'imap_smtp' && $this->send_via_platform
-                ? ImapSmtpProvider::platformSendSettings()['from_address']
+                ? (ImapSmtpProvider::platformSendSettings()['reply_domain'] !== ''
+                    ? 'a reply address at ' . ImapSmtpProvider::platformSendSettings()['reply_domain']
+                    : ImapSmtpProvider::platformSendSettings()['from_address'])
                 : null,
             'smtp_port_blocked' => $this->provider === 'imap_smtp'
                 && ImapSmtpProvider::isSmtpPortBlocked($this->smtp_port !== null ? (int) $this->smtp_port : null),

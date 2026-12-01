@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V1\Dashboard\DashboardOverviewController;
 use App\Http\Controllers\Api\V1\Drive\DriveController;
 use App\Http\Controllers\Api\V1\EmailAccountController;
 use App\Http\Controllers\Api\V1\EmailAccountOAuthController;
+use App\Http\Controllers\Api\V1\ResendInboundWebhookController;
 use App\Http\Controllers\Api\V1\Enterprise\BookDemoController;
 use App\Http\Controllers\Api\V1\Enterprise\CompleteFirstTimeSetupController;
 use App\Http\Controllers\Api\V1\Enterprise\EnterpriseLoginController;
@@ -128,6 +129,11 @@ Route::get('/email-accounts/oauth/{provider}/callback', [EmailAccountOAuthContro
 
 Route::post('/billing/webhook', [BillingWebhookController::class, 'handleWebhook'])
     ->name('billing.webhook');
+
+// Resend inbound (email.received) for CRM reply routing; verified by signature.
+Route::post('/webhooks/resend/inbound', ResendInboundWebhookController::class)
+    ->middleware('throttle:api')
+    ->name('webhooks.resend.inbound');
 
 Route::prefix('billing/payment-link')->name('billing.payment-link.')->group(function (): void {
     Route::get('/{token}', [PaymentLinkController::class, 'show'])

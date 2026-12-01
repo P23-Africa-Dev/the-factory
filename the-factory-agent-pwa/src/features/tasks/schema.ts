@@ -76,6 +76,7 @@ const rawTaskSchema = z
             title: z.string(),
             due_at: z.string().nullable().optional(),
             is_completed: z.boolean().optional(),
+            assigned_user_id: z.union([z.string(), z.number()]).nullable().optional(),
             assignee: z
               .object({
                 id: z.union([z.string(), z.number()]),
@@ -151,7 +152,11 @@ const rawTaskSchema = z
     checklistSteps: (data.subtasks ?? []).map((item) => ({
       id: String(item.id),
       title: item.title,
-      assigneeId: item.assignee ? String(item.assignee.id) : '',
+      assigneeId: item.assignee?.id != null
+        ? String(item.assignee.id)
+        : item.assigned_user_id != null
+          ? String(item.assigned_user_id)
+          : '',
       assigneeName: item.assignee?.name ?? 'Unassigned',
       dueAt: item.due_at ?? null,
       done: Boolean(item.is_completed),

@@ -20,6 +20,15 @@ export interface FieldTripDto {
   open_stop?: boolean;
   /** Trip report: 'due' after a trip with stops ends, until it is submitted. */
   report_status?: 'none' | 'due' | 'submitted';
+  /** Started from the map toward a place ("Trip to <name>"). */
+  destination?: TripDestination | null;
+}
+
+export interface TripDestination {
+  name: string;
+  address?: string | null;
+  latitude: number;
+  longitude: number;
 }
 
 export interface FieldTripReportDue {
@@ -66,6 +75,8 @@ export interface LocalTrip {
   phase: 'active' | 'ending';
   endRequestedAt: string | null;
   endPosition: TripPosition | null;
+  /** Where the person said they were going (map trips); sent with the start. */
+  destination?: TripDestination | null;
 }
 
 export type GpsHealth = 'waiting' | 'good' | 'weak' | 'lost';

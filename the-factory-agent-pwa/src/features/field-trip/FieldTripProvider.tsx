@@ -9,7 +9,7 @@ import { newClientId, useFieldTripStore } from './store';
 import { useFieldTripReporter } from './useFieldTripReporter';
 import { onFieldTripServerEnded } from './serverEnded';
 import { deleteTripRows } from '@/lib/sync/locationQueueMaintenance';
-import type { FieldTripCurrent, FieldTripDto, FieldTripReportDue, GpsHealth, LocalTrip, TripPosition } from './types';
+import type { FieldTripCurrent, FieldTripDto, FieldTripReportDue, GpsHealth, LocalTrip, TripDestination, TripPosition } from './types';
 
 export const fieldTripKeys = {
   current: ['field-trip', 'current'] as const,
@@ -34,7 +34,8 @@ type FieldTripContextValue = {
   gps: GpsHealth;
   /** Start synced with the server (false while an offline start is queued). */
   synced: boolean;
-  startTrip: (position: TripPosition | null) => Promise<boolean>;
+  /** `destination`: started from the map toward a place ("Trip to …"). */
+  startTrip: (position: TripPosition | null, destination?: TripDestination | null) => Promise<boolean>;
   endTrip: (position: TripPosition | null) => Promise<FieldTripDto | null>;
   lastEnded: FieldTripDto | null;
   clearLastEnded: () => void;
@@ -187,6 +188,7 @@ export function FieldTripProvider({ children }: { children: React.ReactNode }) {
           clientTripId: trip.clientTripId,
           startedAt: trip.startedAt,
           position: trip.startPosition,
+          destination: trip.destination ?? null,
         });
         lastMutationAtRef.current = Date.now();
         useFieldTripStore.getState().patchLocal({ serverId: res.trip.id });
@@ -326,7 +328,7 @@ export function FieldTripProvider({ children }: { children: React.ReactNode }) {
   }, [current, setLocal, adoptServerEnd]);
 
   const startTrip = useCallback(
-    async (position: TripPosition | null): Promise<boolean> => {
+    async (position: TripPosition | null, destination: TripDestination | null = null): Promise<boolean> => {
       if (useFieldTripStore.getState().local) return true;
       if (current && !current.enabled) {
         toast.error('Field trips are off', 'Ask an owner or admin to turn on Field Activity.');
@@ -345,6 +347,7 @@ export function FieldTripProvider({ children }: { children: React.ReactNode }) {
         phase: 'active',
         endRequestedAt: null,
         endPosition: null,
+        destination,
       });
       if (position) {
         useFieldTripStore.getState().recordFix(position.accuracyMeters, [position.longitude, position.latitude]);

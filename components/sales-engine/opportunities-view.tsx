@@ -301,7 +301,7 @@ export function OpportunitiesView() {
                                 onClick={() => act(item, "dismiss")}
                                 className="mt-2 text-[12px] text-gray-500 hover:text-gray-800 cursor-pointer"
                               >
-                                Not relevant — dismiss
+                                Not relevant, dismiss
                               </button>
                             </div>
                           </div>

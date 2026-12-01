@@ -158,7 +158,7 @@ class FieldTripReportService
             throw ValidationException::withMessages(['departed_at' => ['The leaving time must be after the arrival time.']]);
         }
         if ($arrived->lt($tripStart->copy()->subSeconds($slack)) || $departed->gt($tripEnd->copy()->addSeconds($slack))) {
-            throw ValidationException::withMessages(['arrived_at' => ['The stop must be within the trip ('.$tripStart->format('H:i').' – '.$tripEnd->format('H:i').').']]);
+            throw ValidationException::withMessages(['arrived_at' => ['The stop must be within the trip ('.$tripStart->format('H:i').' to '.$tripEnd->format('H:i').').']]);
         }
 
         $offRoute = $this->distanceFromRoute($trip, $lat, $lng) > self::OFF_ROUTE_METERS;
@@ -424,6 +424,8 @@ class FieldTripReportService
             $fill['longitude'] = $lng;
             $fill['address'] = isset($location['address']) ? mb_substr((string) $location['address'], 0, 255) : $stop->address;
             $fill['location_status'] = FieldStop::LOCATION_CORRECTED;
+            // The stored plus code / landmark described the detected spot.
+            $fill['place'] = null;
         } elseif ($action === 'confirm' || $stop->location_status === FieldStop::LOCATION_UNCONFIRMED || $stop->location_status === null) {
             // Saving without changing the place confirms it (the quick, 2-tap path).
             if ($stop->location_status !== FieldStop::LOCATION_CORRECTED) {

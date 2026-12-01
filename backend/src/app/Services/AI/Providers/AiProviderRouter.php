@@ -10,6 +10,7 @@ use App\Services\AI\AiLoggingService;
 use App\Services\AI\AiStackSettingService;
 use App\Services\Demo\DemoAiResponseService;
 use App\Services\Demo\DemoCompanyService;
+use App\Support\AiWritingStyle;
 use Illuminate\Http\UploadedFile;
 
 class AiProviderRouter
@@ -29,6 +30,7 @@ class AiProviderRouter
 
     public function generateText(string $systemPrompt, string $userPrompt, array $options = []): ?AiGenerationResult
     {
+        $systemPrompt = AiWritingStyle::apply($systemPrompt);
         $demoResponse = $this->maybeDemoResponse('operational', $systemPrompt, $userPrompt, $options);
         if ($demoResponse !== null) {
             return $this->finalizeInvocation($demoResponse, $options);
@@ -52,6 +54,7 @@ class AiProviderRouter
         array $options = [],
     ): ?AiGenerationResult {
         $purpose = strtolower(trim($purpose));
+        $systemPrompt = AiWritingStyle::apply($systemPrompt);
 
         $demoResponse = $this->maybeDemoResponse($purpose, $systemPrompt, $userPrompt, $options);
         if ($demoResponse !== null) {

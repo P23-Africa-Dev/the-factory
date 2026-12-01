@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CalendarClock, FileText, Loader2, MapPin, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, ExternalLink, FileText, Loader2, MapPin, Sparkles, X } from "lucide-react";
 import { getAuthTokenFromDocument } from "@/lib/auth/session";
+import { stopMapsUrl, stopPlaceLine } from "@/lib/tracking/stop-place";
 import {
   downloadStopAttachment,
   type FieldStopAttachment,
@@ -187,6 +188,31 @@ export function StopAttachmentsGallery({ attachments, companyId }: { attachments
   );
 }
 
+/**
+ * Under a stop's name: its address (when the name is a customer/location),
+ * plus code and nearest landmark, and a link to the exact spot in Google Maps.
+ */
+export function StopPlaceInfo({ stop, showAddress = false }: { stop: FieldStopDto; showAddress?: boolean }) {
+  const place = stop.location_status === "corrected" ? null : stop.place;
+  const line = stopPlaceLine(stop.address, place);
+  const href = stop.maps_url || stopMapsUrl(stop.latitude, stop.longitude);
+  return (
+    <div className="space-y-0.5">
+      {showAddress && stop.address && <p className="text-[10px] text-gray-600">{stop.address}</p>}
+      {line && <p className="text-[10px] text-gray-500">{line}</p>}
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2F5E71] hover:underline"
+      >
+        <ExternalLink size={10} /> Open in Google Maps
+      </a>
+    </div>
+  );
+}
+
 /** What the person recorded at the selected stop (manager journey view). */
 export function StopRecordPanel({ stop, index, companyId }: { stop: FieldStopDto; index: number; companyId?: number | string }) {
   const recorded = stop.record_status === "recorded";
@@ -204,6 +230,7 @@ export function StopRecordPanel({ stop, index, companyId }: { stop: FieldStopDto
         </span>
       </div>
       <p className="text-[12px] font-bold text-[#0B1215]">{stop.lead_name || stop.location_name || stop.address || `Stop ${index + 1}`}</p>
+      <StopPlaceInfo stop={stop} showAddress={!!(stop.lead_name || stop.location_name)} />
       <div className="flex flex-wrap gap-1">
         {recorded && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">{activity}</span>}
         {stop.outcome && (

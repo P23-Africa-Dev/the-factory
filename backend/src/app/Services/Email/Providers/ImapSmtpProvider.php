@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Email\Providers;
 
+use App\Models\EmailReplyRoute;
 use App\Services\Email\EmailAccountDTO;
 use App\Services\Email\EmailMessageDTO;
 use App\Services\Email\EmailProviderInterface;
@@ -11,6 +12,7 @@ use App\Services\Email\ParsedEmailDTO;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 
@@ -93,7 +95,23 @@ class ImapSmtpProvider implements EmailProviderInterface
             ]);
         }
 
-        $messageId = $this->newMessageId($settings['from_address']);
+        // With a reply domain, send from a per-email address that we receive
+        // (Resend inbound), so replies from apps that ignore Reply-To still
+        // come back to the CRM. Otherwise send from the fixed platform address.
+        $fromAddress = $settings['from_address'];
+        $messageId = $this->newMessageId($settings['reply_domain'] !== '' ? 'x@' . $settings['reply_domain'] : $fromAddress);
+
+        if ($settings['reply_domain'] !== '') {
+            $route = EmailReplyRoute::query()->create([
+                'token' => strtolower(Str::random(24)),
+                'company_id' => $account->companyId,
+                'email_account_id' => $account->id,
+                'provider_message_id' => 'platform-' . $messageId,
+                'message_id_header' => $messageId,
+            ]);
+            $fromAddress = self::replyAddressFor((string) $route->token, $settings['reply_domain']);
+        }
+
         $senderName = trim((string) ($account->displayName ?: strstr($account->email, '@', true) ?: $account->email));
 
         try {
@@ -101,7 +119,7 @@ class ImapSmtpProvider implements EmailProviderInterface
                 $settings['mailer'],
                 $message,
                 $messageId,
-                fromEmail: $settings['from_address'],
+                fromEmail: $fromAddress,
                 fromName: $senderName . ' via ' . $settings['brand'],
                 replyTo: $account->email,
                 replyToName: $account->displayName,
@@ -129,7 +147,7 @@ class ImapSmtpProvider implements EmailProviderInterface
     }
 
     /**
-     * @return array{enabled:bool,mailer:string,from_address:string,brand:string}
+     * @return array{enabled:bool,mailer:string,from_address:string,brand:string,reply_domain:string}
      */
     public static function platformSendSettings(): array
     {
@@ -141,7 +159,30 @@ class ImapSmtpProvider implements EmailProviderInterface
             'mailer' => (string) ($config['mailer'] ?? 'resend'),
             'from_address' => strtolower(trim((string) ($config['from_address'] ?? ''))),
             'brand' => trim((string) ($config['brand'] ?? 'Factory23')) ?: 'Factory23',
+            'reply_domain' => strtolower(trim((string) ($config['reply_domain'] ?? ''))),
         ];
+    }
+
+    public static function replyAddressFor(string $token, string $domain): string
+    {
+        return 'r-' . $token . '@' . $domain;
+    }
+
+    /**
+     * The route token in a reply address (r-{token}@<reply domain>), or null.
+     */
+    public static function replyTokenFrom(string $address, string $domain): ?string
+    {
+        $address = strtolower(trim($address));
+        if (preg_match('/<([^>]+)>/', $address, $m)) {
+            $address = trim($m[1]);
+        }
+
+        if ($domain === '' || ! preg_match('/^r-([a-z0-9]{8,64})@' . preg_quote($domain, '/') . '$/', $address, $m)) {
+            return null;
+        }
+
+        return $m[1];
     }
 
     /**

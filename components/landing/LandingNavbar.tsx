@@ -140,7 +140,7 @@ export default function LandingNavbar({
             <button
               onClick={onToggleHeroOption}
               title={`Switch Hero Layout (Current: ${
-                heroOption === "option1" ? "Option 1 - Split View" : "Option 2 - Full Dark Green View"
+                heroOption === "option1" ? "Option 1: Split View" : "Option 2: Full Dark Green View"
               })`}
               className="px-3.5 h-11 border border-white/40 text-white text-xs font-bold rounded-full flex items-center gap-2 hover:border-white/70 hover:bg-white/10 active:scale-95 transition-all cursor-pointer bg-white/5 shadow-sm"
               aria-label="Toggle Hero Layout Option"

@@ -121,7 +121,7 @@ function PlanItemRow({
             {item.scheduled_start && item.scheduled_end && (
               <span className="flex items-center gap-1 text-[9px] text-white/50 flex-shrink-0">
                 <CalendarClock size={10} />
-                {item.scheduled_start}–{item.scheduled_end}
+                {item.scheduled_start} to {item.scheduled_end}
               </span>
             )}
           </div>
@@ -287,7 +287,7 @@ export function DailyPlanEditor({
 
         {[...groupedItems.kpiGroups.entries()].map(([kpiId, items]) => {
           const expanded = expandedKpiGroups[kpiId] ?? true;
-          const kpiName = items[0]?.title.split(' — ')[0]?.replace(/^KPI:\s*/, '') ?? 'KPI';
+          const kpiName = items[0]?.title.split(/ (?:\u2014|·) /)[0]?.replace(/^KPI:\s*/, '') ?? 'KPI';
 
           return (
             <div key={`kpi-group-${kpiId}`} className="rounded-xl border border-[#75ADAF]/15 overflow-hidden">
@@ -343,7 +343,7 @@ export function DailyPlanEditor({
       {accepted && (
         <div className="px-4 py-3 border-t border-white/5 flex items-center gap-2 text-[#75ADAF] text-xs font-semibold">
           <CheckCircle2 size={14} />
-          Plan accepted — your tasks are ready
+          Plan accepted. Your tasks are ready
         </div>
       )}
 

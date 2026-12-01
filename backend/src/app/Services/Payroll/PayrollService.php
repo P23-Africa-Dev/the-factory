@@ -896,7 +896,7 @@ class PayrollService
     private function formatPeriodLabel(string $cycleType, Carbon $periodStart, Carbon $periodEnd): string
     {
         return $cycleType === 'weekly'
-            ? sprintf('%s - %s', $periodStart->format('M j, Y'), $periodEnd->format('M j, Y'))
+            ? sprintf('%s to %s', $periodStart->format('M j, Y'), $periodEnd->format('M j, Y'))
             : $periodStart->format('F Y');
     }
 

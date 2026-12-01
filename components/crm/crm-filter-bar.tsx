@@ -44,7 +44,7 @@ export function describeDateRange(range: CrmDateRange): string | null {
   if (range.preset) return DATE_PRESETS.find((preset) => preset.key === range.preset)?.label ?? null;
   if (!range.from && !range.to) return null;
   const show = (day: string) => format(parseISO(day), "d MMM yyyy");
-  if (range.from && range.to) return range.from === range.to ? show(range.from) : `${show(range.from)} – ${show(range.to)}`;
+  if (range.from && range.to) return range.from === range.to ? show(range.from) : `${show(range.from)} to ${show(range.to)}`;
   return range.from ? `From ${show(range.from)}` : `Until ${show(range.to)}`;
 }
 

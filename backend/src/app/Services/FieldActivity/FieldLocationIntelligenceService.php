@@ -14,6 +14,7 @@ use App\Models\Lead;
 use App\Models\Meeting;
 use App\Models\Task;
 use App\Models\TaskTrackingSession;
+use App\Services\Demo\DemoCompanyService;
 use App\Services\Location\MapboxGeocodingService;
 use App\Services\Places\PlaceSearchService;
 use App\Support\GeoDistance;
@@ -24,16 +25,21 @@ use Throwable;
 
 class FieldLocationIntelligenceService
 {
+    /** Within this distance a stop is "at" a named place (its name may become the address). */
+    public const AT_PLACE_METERS = 30;
+
     public function __construct(
         private readonly MapboxGeocodingService $mapboxGeocodingService,
         private readonly PlaceSearchService $placeSearchService,
         private readonly FieldCrmBridgeService $crmBridgeService,
+        private readonly StopPlaceResolver $stopPlaceResolver,
+        private readonly DemoCompanyService $demoCompanyService,
     ) {}
 
     public function enrichStop(FieldStop $stop): FieldStop
     {
-        if ($stop->address === null) {
-            $this->attachReverseGeocode($stop);
+        if ($stop->address === null || ! is_array($stop->place)) {
+            $stop = $this->refreshPlace($stop);
         }
 
         // Skip re-matching if agent already classified.
@@ -134,27 +140,41 @@ class FieldLocationIntelligenceService
         ];
     }
 
-    private function attachReverseGeocode(FieldStop $stop): void
+    /**
+     * The precise place of a stop: house address, else street, else plus code,
+     * with the nearest landmark kept separately. Never overwrites a place the
+     * person corrected or entered themselves.
+     */
+    public function refreshPlace(FieldStop $stop, bool $force = false): FieldStop
+    {
+        if ($stop->location_status === FieldStop::LOCATION_CORRECTED
+            || ($stop->source === FieldStop::SOURCE_MANUAL && $stop->address !== null)) {
+            return $stop;
+        }
+        if (! $force && is_array($stop->place) && $stop->address !== null) {
+            return $stop;
+        }
+        $this->attachReverseGeocode($stop, overwriteAddress: $force || $stop->address === null);
+
+        return $stop->fresh() ?? $stop;
+    }
+
+    private function attachReverseGeocode(FieldStop $stop, bool $overwriteAddress = true): void
     {
         try {
-            // Cached per ~11 m cell: agents stop at the same places every day,
-            // and each Mapbox call costs money and latency.
-            $cacheKey = sprintf('field_activity:revgeo:%.4f:%.4f', (float) $stop->latitude, (float) $stop->longitude);
-            $placeName = Cache::get($cacheKey);
-            if (! is_string($placeName) || $placeName === '') {
-                $result = $this->mapboxGeocodingService->reverseGeocodeCoordinates(
-                    (float) $stop->latitude,
-                    (float) $stop->longitude,
-                    $stop->company,
-                );
-                $placeName = ! empty($result['place_name']) ? (string) $result['place_name'] : null;
-                if ($placeName !== null) {
-                    Cache::put($cacheKey, $placeName, now()->addDays(30));
-                }
+            $company = $stop->company;
+            if ($company !== null && $this->demoCompanyService->isDemo($company)) {
+                $result = $this->mapboxGeocodingService->reverseGeocodeCoordinates((float) $stop->latitude, (float) $stop->longitude, $company);
+                $stop->update(['address' => $result['place_name'] ?? null]);
+
+                return;
             }
-            if ($placeName !== null) {
-                $stop->update(['address' => $placeName]);
+            $resolved = $this->stopPlaceResolver->resolve((float) $stop->latitude, (float) $stop->longitude, $company, $stop->user);
+            $updates = ['place' => $resolved['place']];
+            if ($overwriteAddress) {
+                $updates['address'] = $resolved['address'];
             }
+            $stop->update($updates);
         } catch (Throwable $e) {
             Log::debug('field_activity.reverse_geocode_failed', [
                 'stop_id' => $stop->id,
@@ -459,10 +479,20 @@ class FieldLocationIntelligenceService
                 return null;
             }
 
+            // The nearest result, not the provider's first (which can be farther).
+            $lat = (float) $stop->latitude;
+            $lng = (float) $stop->longitude;
+            $distanceOf = static fn ($p): float => isset($p->latitude, $p->longitude)
+                ? GeoDistance::haversineMeters($lat, $lng, (float) $p->latitude, (float) $p->longitude)
+                : INF;
+            usort($items, static fn ($a, $b): int => $distanceOf($a) <=> $distanceOf($b));
             $first = $items[0];
+            $distance = $distanceOf($first);
             // PlaceResult exposes `name` as a property (method_exists() was always false,
             // which turned every POI address into the literal "Nearby place").
             $name = is_object($first) && isset($first->name) ? trim((string) $first->name) : '';
+            // Only "at" a place when really there; otherwise it is just nearby.
+            $atPlace = $name !== '' && $distance <= self::AT_PLACE_METERS;
             $categories = property_exists($first, 'categories') && is_array($first->categories)
                 ? $first->categories
                 : [];
@@ -473,13 +503,15 @@ class FieldLocationIntelligenceService
             return [
                 'match_type' => $isResidential ? FieldStopMatchType::RESIDENTIAL : FieldStopMatchType::POI,
                 'confidence' => 0.45,
-                // "Place name, street" reads best when the person confirms the place.
-                'address' => $name !== ''
+                // "Place name, street" only when the person was at the place;
+                // a place farther away stays a landmark, not the address.
+                'address' => $atPlace
                     ? mb_substr($name.($stop->address !== null && ! str_contains((string) $stop->address, $name) ? ', '.$stop->address : ''), 0, 255)
                     : $stop->address,
                 'meta' => [
                     'poi_name' => $name,
                     'poi_categories' => $categories,
+                    'poi_distance_m' => is_finite($distance) ? (int) round($distance) : null,
                 ],
             ];
         } catch (Throwable $e) {

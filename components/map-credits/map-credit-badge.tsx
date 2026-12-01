@@ -46,7 +46,7 @@ export function MapCreditBadge() {
       <Link
         href={targetHref}
         onClick={handleNavigate}
-        title={`${displayCount} credits - Click to top up`}
+        title={`${displayCount} credits. Click to top up`}
         className={`inline-flex items-center gap-1.5 rounded-full ${
           isLow ? "px-3 py-1.5" : "p-2"
         } text-[12px] font-semibold transition-all duration-200 cursor-pointer ${tone}`}

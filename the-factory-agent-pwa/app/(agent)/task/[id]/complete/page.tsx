@@ -174,7 +174,7 @@ export default function TaskCompletePage() {
             const summary = summarizeTaskRoute(route);
             toast.success('Task completed', formatTripSummaryToast(summary, 'completed'));
           } catch {
-            toast.success('Task completed', 'Great work — tracking has stopped.');
+            toast.success('Task completed', 'Great work. Tracking has stopped.');
           }
           goToTaskList();
         },
@@ -247,7 +247,7 @@ export default function TaskCompletePage() {
 
         {requirements.visitVerificationRequired && (
           <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-400/20 rounded-xl px-3 py-2">
-            Visit verification is required — your current location will be attached with the proofs.
+            Visit verification is required. Your current location will be attached with the proofs.
           </p>
         )}
 

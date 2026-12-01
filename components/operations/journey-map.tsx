@@ -45,7 +45,7 @@ export function formatStopWindow(arrivedAt: string | null, departedAt: string | 
   if (!arrivedAt) return null;
   const start = format(parseISO(arrivedAt), "h:mm a");
   if (!departedAt) return `Arrived ${start}`;
-  return `${start} – ${format(parseISO(departedAt), "h:mm a")}`;
+  return `${start} to ${format(parseISO(departedAt), "h:mm a")}`;
 }
 
 function popupHtml(args: {

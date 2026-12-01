@@ -290,7 +290,7 @@
                     <div class="mb-2">
                         <select name="internal_role" class="form-select form-select-sm"
                             style="border-color:var(--border);border-radius:.5rem;font-size:.85rem">
-                            <option value="">— No Role (Account Owner) —</option>
+                            <option value="">No Role (Account Owner)</option>
                             @foreach (['agent', 'supervisor', 'manager'] as $role)
                                 <option value="{{ $role }}" @selected($user->internal_role === $role)>{{ ucfirst($role) }}
                                 </option>

@@ -254,16 +254,16 @@ class NotificationInferenceService
         foreach ($grouped as $agentName => $titles) {
             $uniqueTitles = array_values(array_unique($titles));
             if (count($uniqueTitles) === 1) {
-                $segments[] = sprintf('%s — %s', $agentName, $uniqueTitles[0]);
+                $segments[] = sprintf('%s: %s', $agentName, $uniqueTitles[0]);
                 continue;
             }
 
             $last = array_pop($uniqueTitles);
-            $segments[] = sprintf('%s — %s and %s', $agentName, implode(', ', $uniqueTitles), $last);
+            $segments[] = sprintf('%s: %s and %s', $agentName, implode(', ', $uniqueTitles), $last);
         }
 
         return sprintf(
-            'Reminder from %s: you have overdue tasks assigned — %s. Please complete or update them in the app.',
+            'Reminder from %s: you have overdue tasks assigned: %s. Please complete or update them in the app.',
             $companyName,
             implode('; ', $segments),
         );

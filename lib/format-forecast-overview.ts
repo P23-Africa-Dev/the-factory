@@ -22,22 +22,22 @@ function formatOutlookLabel(outlook: string, horizonDays?: number): string {
 
 function formatConfidenceLabel(confidence: number, riskLevel?: string): string {
     if (riskLevel === "high") {
-        return "Higher risk — review priority recommendations this week.";
+        return "Higher risk. Review priority recommendations this week.";
     }
 
     if (riskLevel === "low") {
-        return "Lower risk — indicators are relatively stable.";
+        return "Lower risk. Indicators are relatively stable.";
     }
 
     if (confidence >= 0.75) {
-        return "High confidence — based on current operational data.";
+        return "High confidence, based on current operational data.";
     }
 
     if (confidence >= 0.5) {
-        return "Moderate confidence — based on current operational data.";
+        return "Moderate confidence, based on current operational data.";
     }
 
-    return "Limited confidence — some signals are still developing.";
+    return "Limited confidence. Some signals are still developing.";
 }
 
 function formatMetricValue(value: unknown): string {

@@ -42,6 +42,9 @@ class MapCreditService
     /** SKUs that only power the automatic business-pin display on the map. */
     private const POI_DISPLAY_SKUS = ['nearby', 'poi-details', 'places.nearby'];
 
+    /** Callers of those SKUs that are not the map's business-pin display. */
+    private const NON_DISPLAY_SOURCES = ['field_activity'];
+
     public function __construct(
         private readonly CreditAllocationSettingService $settings,
         private readonly MapPoiDisplaySettingService $poiDisplay,
@@ -118,7 +121,10 @@ class MapCreditService
         // Blocks the map POI SKUs BEFORE any metering so no Google call is made
         // and no credits are charged — even for unmetered/demo orgs. The search
         // box (autocomplete/details) uses other SKUs and is unaffected.
+        // Field activity (stop landmarks, "near X") also uses places.nearby but is
+        // not the pin display, so the switch must not block it; credits still apply.
         if (in_array($sku, self::POI_DISPLAY_SKUS, true)
+            && ! in_array($source, self::NON_DISPLAY_SOURCES, true)
             && ! $this->poiDisplay->isEnabledForCompany($company)) {
             $record = $this->ensureRecord($company);
 
@@ -223,6 +229,10 @@ class MapCreditService
         return DB::transaction(function () use ($company, $creditsDelta, $admin, $reason): CompanyMapCredit {
             $record = $this->lockRecord($company);
             $record->topup_credits = round(max(0.0, (float) $record->topup_credits + $creditsDelta), 4);
+            // A control-dashboard top-up is a top-up: count it, so the totals move.
+            if ($creditsDelta > 0) {
+                $record->lifetime_topped_up = round((float) $record->lifetime_topped_up + $creditsDelta, 4);
+            }
             $record->save();
 
             MapCreditTransaction::create([

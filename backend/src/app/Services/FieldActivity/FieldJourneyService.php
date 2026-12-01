@@ -412,6 +412,8 @@ class FieldJourneyService
                 'latitude' => $stop->latitude,
                 'longitude' => $stop->longitude,
                 'address' => $stop->address,
+                'place' => $stop->placePayload(),
+                'maps_url' => $stop->mapsUrl(),
                 'color' => $color,
                 'stop_id' => $stop->id,
                 'classification' => $stop->classification?->value,
@@ -646,6 +648,8 @@ class FieldJourneyService
             'started_at' => $session->started_at?->toIso8601String(),
             'ended_at' => $session->ended_at?->toIso8601String(),
             'end_reason' => $session->end_reason,
+            // Trips started from the map toward a place: "Trip to <name>".
+            'destination' => $session->isFieldTrip() ? FieldTripService::destinationOf($session) : null,
             // Last report from the phone's tracker (support / "why is the route short?").
             'tracking_health' => is_array($session->meta['health'] ?? null) ? $session->meta['health'] : null,
             // Trip report and ELY's summary (field trips).

@@ -315,7 +315,7 @@ class DailyPlanningService
                 'reason' => match (true) {
                     $isOverdue => 'Overdue task requiring immediate attention',
                     $isDueToday => 'Due today',
-                    default => 'In progress — due this week',
+                    default => 'In progress, due this week',
                 },
                 'entity_id' => $task->id,
                 'entity_type' => 'task',
@@ -476,7 +476,7 @@ class DailyPlanningService
             $candidates[] = [
                 'type' => 'nearby_visit',
                 'title' => $title,
-                'reason' => sprintf('%.1f km away — good opportunity while in the area', $distanceKm),
+                'reason' => sprintf('%.1f km away, a good opportunity while in the area', $distanceKm),
                 'entity_id' => $lead?->id ?? $location->id,
                 'entity_type' => $lead !== null ? 'lead' : 'company_location',
                 'due_at' => null,
@@ -602,7 +602,7 @@ class DailyPlanningService
                 'type' => 'kpi',
                 'title' => 'KPI: ' . $kpi->name,
                 'reason' => $daysRemaining <= 7
-                    ? sprintf('KPI due in %d day%s — needs progress', $daysRemaining, $daysRemaining === 1 ? '' : 's')
+                    ? sprintf('KPI due in %d day%s and needs progress', $daysRemaining, $daysRemaining === 1 ? '' : 's')
                     : 'Active KPI assigned to you',
                 'entity_id' => (int) $kpi->id,
                 'entity_type' => 'kpi',
@@ -1080,7 +1080,7 @@ class DailyPlanningService
     private function buildSummary(array $items, array $summaryCounts, bool $kpiGap): string
     {
         if ($items === []) {
-            return 'Your day looks clear — no urgent tasks, follow-ups, or meetings require immediate attention. '
+            return 'Your day looks clear. No urgent tasks, follow-ups, or meetings require immediate attention. '
                 . ($kpiGap ? 'Consider proactive outreach to improve your KPI progress.' : 'Stay ready for new assignments.');
         }
 
@@ -1110,7 +1110,7 @@ class DailyPlanningService
 
         $segmentNote = count($items) . ' time block' . (count($items) > 1 ? 's' : '') . ' scheduled across your day.';
         $intro = 'Here is your prioritized plan for today: ' . implode(', ', $parts) . '. ' . $segmentNote;
-        $start = 'Start with ' . $topDetail . ' — ' . strtolower((string) $top['reason']) . '.';
+        $start = 'Start with ' . $topDetail . ': ' . strtolower((string) $top['reason']) . '.';
 
         return $intro . ' ' . $start;
     }

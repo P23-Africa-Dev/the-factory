@@ -8,6 +8,7 @@ import { useNotificationStore } from '@/store/notifications';
 import { useOptionalFieldTrip } from '../FieldTripProvider';
 import { Chip } from './StopDetailsFields';
 import { StopRecordSheet } from './StopRecordSheet';
+import { StopPlaceDetails } from './StopPlaceDetails';
 import { useRecordStop, useStopPrompt, useTripReport } from './queries';
 import { isVisit, needsOutcome, stopWindow } from './rules';
 import { ACTIVITY_OPTIONS, type StopActivity } from './types';
@@ -221,6 +222,16 @@ function QuickRecordCard({ tripId, stopId, onDismiss }: { tripId: number; stopId
               <p className="line-clamp-2 text-[14px] font-semibold leading-snug">
                 {stop.lead_name || stop.location_name || stop.address || 'Finding the address…'}
               </p>
+              {stop.address && (
+                <StopPlaceDetails
+                  compact
+                  address={stop.address}
+                  place={stop.place}
+                  latitude={stop.latitude}
+                  longitude={stop.longitude}
+                  mapsUrl={stop.maps_url}
+                />
+              )}
             </div>
             <button type="button" onClick={() => onDismiss(true)} aria-label="Later" className="-mr-1 -mt-1 flex h-10 w-10 items-center justify-center rounded-full text-white/60 active:bg-white/10">
               <X size={18} />
@@ -260,7 +271,7 @@ function QuickRecordCard({ tripId, stopId, onDismiss }: { tripId: number; stopId
             </button>
           </div>
           <button type="button" onClick={() => onDismiss(true)} className="mt-2 h-9 w-full text-[12px] text-white/55">
-            Later — I&apos;ll record it when I end the trip
+            Later. I&apos;ll record it when I end the trip
           </button>
         </div>
       </div>

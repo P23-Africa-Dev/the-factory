@@ -468,7 +468,7 @@ function SupervisorJourneyContent() {
                     <span>
                       {from === to
                         ? format(parse(from, "yyyy-MM-dd", new Date()), "d MMM yyyy")
-                        : `${format(parse(from, "yyyy-MM-dd", new Date()), "d MMM")} – ${format(parse(to, "yyyy-MM-dd", new Date()), "d MMM yyyy")}`}
+                        : `${format(parse(from, "yyyy-MM-dd", new Date()), "d MMM")} to ${format(parse(to, "yyyy-MM-dd", new Date()), "d MMM yyyy")}`}
                     </span>
                   </div>
                 </div>
@@ -571,6 +571,7 @@ function SupervisorJourneyContent() {
                                   {isActive ? "● Live" : autoEnded ? "Auto-ended" : "Completed"}
                                 </span>
                                 <ReportStatusBadge journey={journey} />
+                                {journey.destination?.name ? (<span className="max-w-[160px] truncate rounded-full bg-[#EEF4F4] px-2 py-0.5 text-[10px] font-bold text-[#2F5E71]">Trip to {journey.destination.name}</span>) : null}
                               </div>
 
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">

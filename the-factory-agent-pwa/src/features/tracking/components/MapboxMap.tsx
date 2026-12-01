@@ -73,6 +73,10 @@ export type MapboxMapProps = {
   } | null;
   pinMode?: boolean;
   onMapPin?: (lng: number, lat: number) => void;
+  /** The map instance once loaded (camera moves and overlays driven by the page). */
+  onMapReady?: (map: mapboxgl.Map) => void;
+  /** Recenter tapped with no known position: the page finds the person instead. */
+  onRecenterWithoutPosition?: () => void;
 };
 
 function emptyLine(): GeoJSON.Feature<GeoJSON.LineString> {
@@ -262,7 +266,11 @@ export function MapboxMap({
   clockInPin = null,
   pinMode = false,
   onMapPin,
+  onMapReady,
+  onRecenterWithoutPosition,
 }: MapboxMapProps) {
+  const onMapReadyRef = useRef(onMapReady);
+  const onRecenterWithoutPositionRef = useRef(onRecenterWithoutPosition);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const agentMarkerRef = useRef<mapboxgl.Marker | null>(null);
@@ -399,7 +407,10 @@ export function MapboxMap({
         transformRequest: createMapboxTransformRequest(),
       });
 
-      const handleManualMove = () => {
+      // While navigating, only the person's own gestures stop the camera following
+      // (its own animations also fire zoomstart / pitchstart).
+      const handleManualMove = (e: object) => {
+        if (syncPayloadRef.current.mode === 'navigation' && !(e as { originalEvent?: unknown }).originalEvent) return;
         if (!isManualRef.current) {
           isManualRef.current = true;
           setIsManual(true);
@@ -422,6 +433,7 @@ export function MapboxMap({
         addRouteLayers(map);
         mapLoadedRef.current = true;
         setMapReady(true);
+        onMapReadyRef.current?.(map);
       });
 
       mapRef.current = map;
@@ -766,6 +778,8 @@ export function MapboxMap({
     pinModeRef.current = pinMode;
     onMapPinRef.current = onMapPin;
     onSavedLocationClickRef.current = onSavedLocationClick;
+    onMapReadyRef.current = onMapReady;
+    onRecenterWithoutPositionRef.current = onRecenterWithoutPosition;
   });
 
   useEffect(() => {
@@ -777,6 +791,11 @@ export function MapboxMap({
 
   useEffect(() => {
     if (mode === 'navigation') {
+      if (!wasNavigationRef.current) {
+        // Starting navigation: follow the person, whatever the camera did before.
+        isManualRef.current = false;
+        setIsManual(false);
+      }
       wasNavigationRef.current = true;
       return;
     }
@@ -848,6 +867,10 @@ export function MapboxMap({
             setIsManual(false);
             const map = mapRef.current;
             const agentPos = syncPayloadRef.current.agentPosition;
+            if (!agentPos) {
+              // No position yet: find the person (turns location on if needed).
+              onRecenterWithoutPositionRef.current?.();
+            }
             if (map && agentPos) {
               if (syncPayloadRef.current.mode === 'navigation') {
                 const bearing = syncPayloadRef.current.agentMarker?.headingDegrees ?? map.getBearing();

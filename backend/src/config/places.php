@@ -84,6 +84,8 @@ return [
         ],
         'google' => [
             'enabled' => (bool) env('PLACES_GOOGLE_ENABLED', true),
+            // Stop addresses via the Google Geocoding API: off until it is turned on.
+            'geocoding_enabled' => (bool) env('GOOGLE_GEOCODING_ENABLED', false),
             'api_key' => env('GOOGLE_PLACES_API_KEY', env('NEXT_PUBLIC_GOOGLE_MAPS_API_KEY')),
             'base_url' => env('GOOGLE_PLACES_BASE_URL', 'https://places.googleapis.com/v1'),
             'credit_units' => (float) env('PLACES_GOOGLE_CREDIT_UNITS', 2.5),

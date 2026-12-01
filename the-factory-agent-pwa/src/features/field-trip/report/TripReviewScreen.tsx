@@ -13,6 +13,7 @@ import { TripRouteMap } from '../components/TripRouteMap';
 import type { JourneyRouteDto } from '../journeyDetail';
 import { AddStopSheet } from './AddStopSheet';
 import { StopRecordSheet } from './StopRecordSheet';
+import { StopPlaceDetails } from './StopPlaceDetails';
 import { TripSummaryCard } from './TripSummaryCard';
 import { useDeleteStop, useSubmitReport, useTripReport } from './queries';
 import { stopTitle, stopWindow } from './rules';
@@ -78,6 +79,19 @@ function StopCard({
         </div>
         {!syncing && <ChevronRight size={16} className="mt-1 shrink-0 text-white/35" />}
       </button>
+      <div className="-mt-1 pb-2 pl-[52px] pr-3">
+        {stopTitle(stop, index) !== stop.address && stop.address && (
+          <p className="truncate text-[11px] text-white/60">{stop.address}</p>
+        )}
+        <StopPlaceDetails
+          compact
+          address={stop.address}
+          place={stop.location_status === 'corrected' ? null : stop.place}
+          latitude={stop.latitude}
+          longitude={stop.longitude}
+          mapsUrl={stop.maps_url}
+        />
+      </div>
       {onDelete && !syncing && (
         <div className="flex justify-end border-t border-white/5 px-2 py-1">
           <button type="button" onClick={onDelete} className="flex h-9 items-center gap-1 px-2 text-[12px] text-white/55 active:text-[#FD6046]">
@@ -166,7 +180,7 @@ export function TripReviewScreen({
           {trip && (
             <p className="truncate text-[11px] text-white/55">
               {trip.started_at ? new Date(trip.started_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''}
-              {trip.ended_at ? ` – ${new Date(trip.ended_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ' – now'} ·{' '}
+              {trip.ended_at ? ` to ${new Date(trip.ended_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ' to now'} ·{' '}
               {formatDistance(trip.distance_meters)} · {plural(total, 'stop')}
             </p>
           )}

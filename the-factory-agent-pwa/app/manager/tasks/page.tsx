@@ -862,7 +862,7 @@ function ManagerTasksContent() {
                           Target: <strong className="text-white">{kpi.targetValue}</strong>
                         </span>
                         <span className="text-white/40">
-                          {kpi.startDate ? format(new Date(kpi.startDate), 'MMM d') : ''} –{' '}
+                          {kpi.startDate ? format(new Date(kpi.startDate), 'MMM d') : ''} to{' '}
                           {kpi.endDate ? format(new Date(kpi.endDate), 'MMM d') : ''}
                         </span>
                       </div>
@@ -1314,7 +1314,7 @@ function ManagerTasksContent() {
                             type="button"
                             onClick={() => {
                               setNewAddress(
-                                place.address ? `${place.name} — ${place.address}` : place.name,
+                                place.address ? `${place.name}, ${place.address}` : place.name,
                               );
                               setNewPlaceCoords({
                                 latitude: place.latitude,

@@ -68,7 +68,28 @@ import { reverseGeocode } from '@/lib/map/reverseGeocode';
 import type { SavedLocationPin } from '@/features/tracking/components/MapboxMap';
 import { TrackingConnectionStatus } from '@/features/tracking/components/TrackingConnectionStatus';
 import { useOfflineSyncStatus } from '@/lib/offline/useOfflineSyncStatus';
-import { MapPin, Plus, Eye, EyeOff } from 'lucide-react';
+import { Plus, Eye, EyeOff, LocateFixed, Loader2 } from 'lucide-react';
+import type mapboxgl from 'mapbox-gl';
+import { useLocateMe } from '@/features/map/useLocateMe';
+import { flyToPoint, setAccuracyCircle } from '@/features/map/mapOverlays';
+import { RouteModesSheet, TripStartButtons } from '@/features/map/RouteModesSheet';
+import { YouAreHereChip } from '@/features/map/YouAreHereChip';
+import { TripNavigationOverlay } from '@/features/map/TripNavigationOverlay';
+import { useTripNavigation } from '@/features/map/useTripNavigation';
+import { useBottomNavVisibility } from '@/components/shared/BottomNavVisibility';
+import { SavePlaceMenu, type SavePlaceChoice } from '@/features/map/SavePlaceMenu';
+import {
+  estimateRoute,
+  PROFILE_MAP,
+  shareDestination,
+  type ModeRoute,
+  type TransportMode,
+} from '@/features/map/routePlanner';
+import { useFieldTrip } from '@/features/field-trip/FieldTripProvider';
+import { readBrowserPosition } from '@/features/field-trip/preflight';
+import { FieldTripPreflightSheet } from '@/features/field-trip/components/FieldTripPreflightSheet';
+import { PlacePickerSheet } from '@/features/field-trip/report/PlacePickerSheet';
+import { tripReviewPath } from '@/features/field-trip/report/paths';
 
 const MapBottomSheetDynamic = dynamic(
   () => import('@/features/tracking/components/MapBottomSheet').then((m) => m.MapBottomSheet),
@@ -112,21 +133,7 @@ const LocationPermissionGate = dynamic(
 
 type MapPhase = 'idle' | 'destination_selected' | 'activity_started' | 'activity_ended';
 type TrackingStatus = 'idle' | 'connecting' | 'live' | 'error';
-type TransportMode = 'driving' | 'cycling' | 'walking';
-
-const MODE_LABELS: Record<TransportMode, string> = {
-  driving: 'Car',
-  cycling: 'Two-wheeler',
-  walking: 'Walking',
-};
-
-// Map UI transport modes to Mapbox routing profiles.
-// driving-traffic uses real-time + historical congestion data for accuracy.
-const PROFILE_MAP: Record<TransportMode, 'driving-traffic' | 'cycling' | 'walking'> = {
-  driving: 'driving-traffic',
-  cycling: 'cycling',
-  walking: 'walking',
-};
+// Transport modes, labels and Mapbox profiles: src/features/map/routePlanner.ts
 
 interface SelectedDestination {
   name: string;
@@ -158,21 +165,6 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function formatDuration(minutes: number | null): string {
-  if (minutes === null) return '---';
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (hours < 24) {
-    return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
-  }
-  const days = Math.floor(hours / 24);
-  const remainingHours = hours % 24;
-  return remainingHours > 0 ? `${days}d ${remainingHours}h` : `${days}d`;
 }
 
 function canStartTaskActivity(status?: string): boolean {
@@ -254,94 +246,6 @@ function LocationCard({
             </div>
           )}
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── RouteInfoSheet ───────────────────────────────────────────────────────────
-
-function RouteInfoSheet({
-  transportMode,
-  onSelectMode,
-  etaByMode,
-  onCancel,
-  onOpenTasks,
-  onShare,
-  canCancel,
-  isRouteLoading,
-}: {
-  transportMode: TransportMode;
-  onSelectMode: (mode: TransportMode) => void;
-  etaByMode: Record<TransportMode, number | null>;
-  onCancel: () => void;
-  onOpenTasks: () => void;
-  onShare: () => void;
-  canCancel: boolean;
-  isRouteLoading?: boolean;
-}) {
-  const etaLabel = (min: number | null) => formatDuration(min);
-
-  const MODES: Array<{ mode: TransportMode; icon: string }> = [
-    { mode: 'driving', icon: '/assets/car-02.png' },
-    { mode: 'cycling', icon: '/assets/motorbike-02.png' },
-    { mode: 'walking', icon: '/assets/walking.png' },
-  ];
-
-  return (
-    <div className="px-5 pb-3 text-[#09232D]">
-      <div className="flex items-center justify-between mb-4">
-        <h4 className="font-sans font-bold text-base text-[#09232D]">
-          {MODE_LABELS[transportMode]}
-        </h4>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onShare}
-            className="w-9 h-9 rounded-full bg-[#E5E9EB] hover:bg-[#D9DFE2] flex items-center justify-center transition-colors"
-          >
-            <img src="/assets/send-icon.png" alt="Send" className="w-[25px] h-[25px] object-contain" />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenTasks}
-            className="w-9 h-9 rounded-full bg-[#E5E9EB] hover:bg-[#D9DFE2] flex items-center justify-center transition-colors"
-          >
-            <img src="/assets/task-icon.png" alt="Tasks" className="w-[25px] h-[25px] object-contain" />
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={!canCancel}
-            className="w-9 h-9 rounded-full bg-[#E5E9EB] hover:bg-[#D9DFE2] flex items-center justify-center transition-colors disabled:opacity-40"
-          >
-            <img src="/assets/cancel-icon.png" alt="Cancel" className="w-[25px] h-[25px] object-contain" />
-          </button>
-        </div>
-      </div>
-
-      <div className="h-[1px] bg-gray-200 mb-3" />
-
-
-
-      <div className="flex justify-around items-center">
-        {MODES.map(({ mode, icon }) => (
-          <button
-            key={mode}
-            onClick={() => onSelectMode(mode)}
-            className="flex-1 py-2 flex flex-row items-center justify-center gap-2 relative focus:outline-none"
-          >
-            <img src={icon} alt={mode} className="w-[24px] h-[24px] object-contain" />
-            <span className={`font-sans text-xs transition-colors duration-150 ${
-              transportMode === mode ? 'font-bold text-[#09232D]' : 'font-medium text-gray-400'
-            }`}>
-              {etaLabel(etaByMode[mode])}
-            </span>
-            {transportMode === mode && (
-              <div className="absolute bottom-0 left-1/4 right-1/4 h-1 rounded-full bg-[#0091FF]" />
-            )}
-          </button>
-        ))}
       </div>
     </div>
   );
@@ -477,6 +381,7 @@ function DestinationSearch({
   onSelectSuggestion,
   onClose,
   isResolving,
+  onChooseOnMap,
 }: {
   searchQuery: string;
   onQueryChange: (q: string) => void;
@@ -487,6 +392,8 @@ function DestinationSearch({
   onClose: () => void;
   isResolving?: boolean;
   suggestions?: PlaceSuggestion[];
+  /** Pick the destination by moving the map under a pin. */
+  onChooseOnMap?: () => void;
 }) {
   const showTasks = taskResults.length > 0 && !searchQuery.trim();
   const hasSuggestions = results.length > 0;
@@ -529,6 +436,21 @@ function DestinationSearch({
 
         {/* Results List */}
         <div className="mx-4 mt-3 bg-[#0B1E26] rounded-2xl overflow-hidden shadow-2xl border border-white/5 flex-1 max-h-[400px] overflow-y-auto pb-4">
+          {onChooseOnMap && (
+            <button
+              type="button"
+              onClick={onChooseOnMap}
+              className="flex w-full items-center gap-3 border-b border-white/5 px-4 py-3.5 text-left active:bg-white/5"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1D7293]/25 text-[#75ADAF]">
+                <LocateFixed size={16} />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold text-white">Choose on map</span>
+                <span className="block text-xs text-white/50">Move the map under the pin</span>
+              </span>
+            </button>
+          )}
           {showTasks && (
             <div>
               <div className="px-4 pt-4 pb-2 text-white font-bold text-sm tracking-wider uppercase opacity-40">
@@ -701,7 +623,7 @@ function OriginSearch({
             </div>
             <div className="flex-1 min-w-0 leading-tight">
               <p className="text-sm font-semibold text-white">Use my current location</p>
-              <p className="text-[10px] text-gray-400 truncate mt-1">GPS — Your Location</p>
+              <p className="text-[10px] text-gray-400 truncate mt-1">GPS · Your Location</p>
             </div>
           </div>
           {results.length > 0 ? (
@@ -861,10 +783,37 @@ function MapContent() {
   }, [attendanceMapSnapshot]);
   const { mutateAsync: createSavedLocation, isPending: isSavingLocation } = useCreateSavedLocation();
   const [pinMode, setPinMode] = useState(false);
-  const [pendingPin, setPendingPin] = useState<{ lat: number; lng: number; address: string | null } | null>(null);
+  const [pendingPin, setPendingPin] = useState<{ lat: number; lng: number; address: string | null; focusSearch?: boolean } | null>(null);
   const [selectedSavedId, setSelectedSavedId] = useState<number | null>(null);
 
   const { lastPosition, getCurrentPosition, resolveCurrentPosition, checkPermission, requestPermission, ensureLocationPermission, retryLocationPermission, startWatching, stopWatching, isWatching } = useGeolocation();
+  // "Show my location" (turns device location on when needed) and its result.
+  const { locate, busy: locating } = useLocateMe();
+  const [located, setLocated] = useState<{ lng: number; lat: number; accuracy: number | null } | null>(null);
+  const [youChip, setYouChip] = useState<{ lng: number; lat: number; address: string | null } | null>(null);
+  const mapInstanceRef = useRef<mapboxgl.Map | null>(null);
+  const handleMapReady = useCallback((map: mapboxgl.Map) => {
+    mapInstanceRef.current = map;
+  }, []);
+  // "+": save a place (current location / pick on map / search).
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  // Full-screen "move the map under the pin" picker, opened at what was on screen.
+  const [pickOnMap, setPickOnMap] = useState<{ mode: 'save' | 'destination'; lat: number; lng: number } | null>(null);
+  const openPickOnMap = useCallback(
+    (mode: 'save' | 'destination') => {
+      const c = mapInstanceRef.current?.getCenter();
+      setPickOnMap({
+        mode,
+        lat: c?.lat ?? located?.lat ?? lastPosition?.coords.latitude ?? 6.5244,
+        lng: c?.lng ?? located?.lng ?? lastPosition?.coords.longitude ?? 3.3792,
+      });
+    },
+    [located, lastPosition],
+  );
+  // Field trip started from the map toward a place.
+  const fieldTrip = useFieldTrip();
+  const [tripPreflightOpen, setTripPreflightOpen] = useState(false);
+  const [tripBusy, setTripBusy] = useState(false);
   const { startTracking, stopTracking, activeTaskId } = useActiveTracking();
   const { data: tasks = [] } = useTaskListItems();
   const { mutateAsync: startTaskAsync, isPending: isStarting } = useStartTask();
@@ -1287,6 +1236,7 @@ function MapContent() {
   const routeOriginPosition = useMemo((): [number, number] | null => {
     if (customOrigin) return [customOrigin.longitude, customOrigin.latitude];
     if (lastPosition) return [lastPosition.coords.longitude, lastPosition.coords.latitude];
+    if (located) return [located.lng, located.lat];
     if (liveTask?.lastPosition) return liveTask.lastPosition;
     const routePoints = taskRoute?.points;
     if (routePoints && routePoints.length > 0) {
@@ -1297,7 +1247,7 @@ function MapContent() {
       return [taskRoute.start.longitude, taskRoute.start.latitude];
     }
     return null;
-  }, [customOrigin, lastPosition, liveTask?.lastPosition, taskRoute]);
+  }, [customOrigin, lastPosition, located, liveTask?.lastPosition, taskRoute]);
 
   const effectiveOriginLat = routeOriginPosition?.[1] ?? null;
   const effectiveOriginLng = routeOriginPosition?.[0] ?? null;
@@ -1380,6 +1330,26 @@ function MapContent() {
       walking:  routesByMode.walking  ? Math.ceil(routesByMode.walking.duration  / 60) : null,
     };
   }, [routesByMode]);
+
+  // Time + distance per mode for the sheet: the real route, or a marked
+  // estimate when directions are unavailable (never a bare "---").
+  const modeRoutes = useMemo((): Partial<Record<TransportMode, ModeRoute>> => {
+    if (!selectedDestination || effectiveOriginLng == null || effectiveOriginLat == null || isRouteLoading) {
+      return Object.fromEntries(
+        (['driving', 'cycling', 'walking'] as const)
+          .filter((m) => routesByMode[m])
+          .map((m) => [m, { duration: routesByMode[m]!.duration, distance: routesByMode[m]!.distance, estimated: false }]),
+      );
+    }
+    const origin: [number, number] = [effectiveOriginLng, effectiveOriginLat];
+    const dest: [number, number] = [selectedDestination.longitude, selectedDestination.latitude];
+    const out: Partial<Record<TransportMode, ModeRoute>> = {};
+    for (const m of ['driving', 'cycling', 'walking'] as const) {
+      const r = routesByMode[m];
+      out[m] = r ? { duration: r.duration, distance: r.distance, estimated: false } : estimateRoute(origin, dest, m);
+    }
+    return out;
+  }, [routesByMode, selectedDestination, effectiveOriginLng, effectiveOriginLat, isRouteLoading]);
 
   // Search results: active task destinations + recents
   const taskDestOptions = useMemo((): RecentDestination[] =>
@@ -1499,24 +1469,43 @@ function MapContent() {
     await handleOriginSuggestionSelect(suggestion);
   }, [handleOriginSuggestionSelect]);
 
+  /**
+   * Find the person: permission → Android's "turn on location" dialog → fix.
+   * Keeps following them afterwards. Returns the position (or null, with one
+   * clear toast saying how to fix it).
+   */
+  const findMe = useCallback(async () => {
+    const pos = await locate();
+    if (!pos) return null;
+    setLocated({ lng: pos.longitude, lat: pos.latitude, accuracy: pos.accuracyMeters });
+    // Location is on now: keep the dot following them (best effort).
+    if (phase !== 'activity_started') void startWatching(() => {}).catch(() => {});
+    return pos;
+  }, [locate, phase, startWatching]);
+
+  const handleShowMyLocation = useCallback(() => {
+    setPinMode(false);
+    void (async () => {
+      const pos = await findMe();
+      if (!pos) return;
+      const map = mapInstanceRef.current;
+      if (map) {
+        flyToPoint(map, pos.longitude, pos.latitude);
+        setAccuracyCircle(map, { lng: pos.longitude, lat: pos.latitude, meters: pos.accuracyMeters ?? 30 });
+      }
+      setYouChip({ lng: pos.longitude, lat: pos.latitude, address: null });
+      const address = await reverseGeocode(pos.longitude, pos.latitude);
+      setYouChip((prev) => (prev && prev.lat === pos.latitude && prev.lng === pos.longitude ? { ...prev, address } : prev));
+    })();
+  }, [findMe]);
+
   const handleUseMyLocation = useCallback(() => {
     setCustomOrigin(null);
     setIsOriginSearchOpen(false);
     setOriginQuery('');
     setOriginGeoResults([]);
-    void (async () => {
-      const status = await ensureLocationPermission();
-      if (status !== 'granted') {
-        toast.error('Location access needed', 'Enable location permission to use Your Location.');
-        return;
-      }
-      try {
-        await getCurrentPosition();
-      } catch {
-        toast.error('Location unavailable', 'Could not get your current position. Try again.');
-      }
-    })();
-  }, [ensureLocationPermission, getCurrentPosition]);
+    void findMe();
+  }, [findMe]);
 
   const handleClearOrigin = useCallback(() => {
     setCustomOrigin(null);
@@ -1879,12 +1868,114 @@ function MapContent() {
 
   const handleShareDestination = useCallback(() => {
     if (!selectedDestination) return;
-    const text = `${selectedDestination.name}\n${selectedDestination.latitude}, ${selectedDestination.longitude}`;
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text);
-      toast.success('Copied', 'Destination coordinates copied to clipboard.');
+    void shareDestination(selectedDestination, transportMode).then((result) => {
+      if (result === 'copied') toast.success('Link copied', 'Directions to this place are on your clipboard.');
+      else if (result === 'failed') toast.error('Could not share', 'Sharing is not available on this device.');
+    });
+  }, [selectedDestination, transportMode]);
+
+  // ── Field trip toward a place (not a task) ────────────────────────────────
+  const onFieldTripNow = fieldTrip.local != null;
+  const placeDestination = selectedDestination && (selectedDestination.taskId ?? 0) <= 0 ? selectedDestination : null;
+
+  const handleStartTrip = useCallback(() => {
+    if (!placeDestination) return;
+    if (fieldTrip.local) {
+      toast.info('You are already on a trip', 'End it first to start a new one.');
+      return;
     }
-  }, [selectedDestination]);
+    if (fieldTrip.reportDue && fieldTrip.reportPolicy === 'required') {
+      const dueId = fieldTrip.reportDue.trip_id;
+      toast.warning('Finish your last trip report first', 'It only takes a minute.', {
+        action: { label: 'Finish report', onClick: () => router.push(tripReviewPath(dueId)) },
+      });
+      return;
+    }
+    // GPS, permissions and battery checks, exactly like starting from Home.
+    setTripPreflightOpen(true);
+  }, [placeDestination, fieldTrip.local, fieldTrip.reportDue, fieldTrip.reportPolicy, router]);
+
+  const handleTripPreflightReady = useCallback(
+    (position: { latitude: number; longitude: number; accuracyMeters: number | null; recordedAt: string } | null) => {
+      setTripPreflightOpen(false);
+      if (!placeDestination) return;
+      setTripBusy(true);
+      void fieldTrip
+        .startTrip(position, {
+          name: placeDestination.name,
+          address: placeDestination.address ?? null,
+          latitude: placeDestination.latitude,
+          longitude: placeDestination.longitude,
+        })
+        .then((ok) => {
+          if (ok) toast.success('Trip started', `Tracking your trip to ${placeDestination.name}.`);
+        })
+        .finally(() => setTripBusy(false));
+    },
+    [placeDestination, fieldTrip],
+  );
+
+  const handleEndTrip = useCallback(() => {
+    setTripBusy(true);
+    void (async () => {
+      const position = await readBrowserPosition(5_000).catch(() => null);
+      const ended = await fieldTrip.endTrip(position);
+      setTripBusy(false);
+      if (ended?.report_status === 'due') router.push(tripReviewPath(ended.id));
+    })();
+  }, [fieldTrip, router]);
+
+  const handleNavigatePlace = useCallback(() => {
+    if (!selectedDestination) return;
+    try {
+      openGoogleMapsNavigation({
+        destination: { latitude: selectedDestination.latitude, longitude: selectedDestination.longitude },
+        travelMode: resolveGoogleMapsTravelMode(transportMode),
+        useDeviceLocationAsOrigin: !customOrigin,
+        ...(customOrigin ? { origin: { latitude: customOrigin.latitude, longitude: customOrigin.longitude } } : {}),
+      });
+    } catch {
+      toast.error('Could not open Google Maps', 'Try again, or check that Google Maps is installed.');
+    }
+  }, [selectedDestination, transportMode, customOrigin]);
+
+  // Back on the map during a trip started toward a place: show that place again.
+  const tripDestination = fieldTrip.local?.destination ?? fieldTrip.serverTrip?.destination ?? null;
+  useEffect(() => {
+    if (!tripDestination || selectedDestination || phase === 'activity_started') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the trip's destination once
+    setSelectedDestination({
+      name: tripDestination.name,
+      address: tripDestination.address ?? undefined,
+      latitude: tripDestination.latitude,
+      longitude: tripDestination.longitude,
+      taskId: 0,
+    });
+    // Only when a trip with a destination appears (not on every edit).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripDestination?.latitude, tripDestination?.longitude]);
+
+  // On a trip toward the place shown: Google Maps-style navigation view.
+  const tripNavActive =
+    onFieldTripNow &&
+    phase !== 'activity_started' &&
+    tripDestination != null &&
+    placeDestination != null &&
+    Math.abs(placeDestination.latitude - tripDestination.latitude) < 1e-5 &&
+    Math.abs(placeDestination.longitude - tripDestination.longitude) < 1e-5;
+
+  // Follow the GPS closely while navigating (speed, heading, progress).
+  useEffect(() => {
+    if (tripNavActive && !isWatching) void startWatching(() => {}).catch(() => {});
+  }, [tripNavActive, isWatching, startWatching]);
+
+  // Full-screen navigation: the tab bar would cover the time / distance bar.
+  const { hide: hideBottomNav, show: showBottomNav } = useBottomNavVisibility();
+  useEffect(() => {
+    if (!tripNavActive) return;
+    hideBottomNav();
+    return () => showBottomNav();
+  }, [tripNavActive, hideBottomNav, showBottomNav]);
 
   const handleCancelRoute = useCallback(() => {
     if (phase === 'activity_started') return;
@@ -1946,27 +2037,35 @@ function MapContent() {
     setSelectedSavedId(id);
   }, []);
 
+  /** Save where I am now: same locate flow, then the save form, prefilled. */
   const handleSaveCurrentLocation = useCallback(() => {
     setPinMode(false);
     void (async () => {
-      const status = await ensureLocationPermission();
-      if (status !== 'granted') {
-        toast.error('Location access needed', 'Enable location permission to save your current spot.');
-        return;
-      }
-      try {
-        const pos = await getCurrentPosition();
-        const { latitude, longitude } = pos.coords;
-        setPendingPin({ lat: latitude, lng: longitude, address: null });
-        const address = await reverseGeocode(longitude, latitude);
-        setPendingPin((prev) =>
-          prev && prev.lat === latitude && prev.lng === longitude ? { ...prev, address } : prev,
-        );
-      } catch {
-        toast.error('Location unavailable', 'Could not get your current position. Try again.');
-      }
+      const pos = await findMe();
+      if (!pos) return;
+      const { latitude, longitude } = pos;
+      setPendingPin({ lat: latitude, lng: longitude, address: null });
+      const address = await reverseGeocode(longitude, latitude);
+      setPendingPin((prev) => (prev && prev.lat === latitude && prev.lng === longitude ? { ...prev, address } : prev));
     })();
-  }, [ensureLocationPermission, getCurrentPosition]);
+  }, [findMe]);
+
+  const handleSavePlaceChoice = useCallback(
+    (choice: SavePlaceChoice) => {
+      setSaveMenuOpen(false);
+      setSelectedSavedId(null);
+      if (choice === 'current') handleSaveCurrentLocation();
+      else if (choice === 'pick') openPickOnMap('save');
+      else if (choice === 'search') {
+        // The form's address search sets the real spot; start from what's on screen.
+        const c = mapInstanceRef.current?.getCenter();
+        const lat = c?.lat ?? located?.lat ?? lastPosition?.coords.latitude;
+        const lng = c?.lng ?? located?.lng ?? lastPosition?.coords.longitude;
+        if (lat != null && lng != null) setPendingPin({ lat, lng, address: null, focusSearch: true });
+      }
+    },
+    [handleSaveCurrentLocation, located, lastPosition, openPickOnMap],
+  );
 
   const handleSubmitSavedLocation = useCallback(
     async (input: CreateSavedLocationInput) => {
@@ -1993,26 +2092,42 @@ function MapContent() {
   const tripTrail = useFieldTripStore((s) => s.trail);
   const tripPosition = useFieldTripStore((s) => s.lastPosition);
   const showTripOnMap = onFieldTrip && !isNavigating;
+  // Navigating a trip: always the real GPS position (never a typed starting point).
+  const navLng = lastPosition?.coords.longitude ?? tripPosition?.[0] ?? null;
+  const navLat = lastPosition?.coords.latitude ?? tripPosition?.[1] ?? null;
   const agentLng = isNavigating
     ? liveTask?.lastPosition?.[0] ?? lastPosition?.coords.longitude ?? customOrigin?.longitude ?? null
-    : customOrigin?.longitude ?? (showTripOnMap ? tripPosition?.[0] : null) ?? lastPosition?.coords.longitude ?? null;
+    : tripNavActive
+      ? navLng
+      : customOrigin?.longitude ?? (showTripOnMap ? tripPosition?.[0] : null) ?? lastPosition?.coords.longitude ?? located?.lng ?? null;
   const agentLat = isNavigating
     ? liveTask?.lastPosition?.[1] ?? lastPosition?.coords.latitude ?? customOrigin?.latitude ?? null
-    : customOrigin?.latitude ?? (showTripOnMap ? tripPosition?.[1] : null) ?? lastPosition?.coords.latitude ?? null;
+    : tripNavActive
+      ? navLat
+      : customOrigin?.latitude ?? (showTripOnMap ? tripPosition?.[1] : null) ?? lastPosition?.coords.latitude ?? located?.lat ?? null;
   const agentPosition = useMemo<[number, number] | null>(
     () => (agentLng != null && agentLat != null ? [agentLng, agentLat] : null),
     [agentLng, agentLat],
   );
 
-  const mapMode = isNavigating ? 'navigation' as const : 'preview' as const;
+  const tripNav = useTripNavigation({
+    active: tripNavActive,
+    position: tripNavActive ? agentPosition : null,
+    accuracyM: lastPosition?.coords.accuracy ?? null,
+    destination: tripNavActive && placeDestination ? [placeDestination.longitude, placeDestination.latitude] : null,
+    mode: transportMode,
+  });
+
+  const mapMode = isNavigating || tripNavActive ? 'navigation' as const : 'preview' as const;
   const traveledCoords = useMemo(
     () => (showTripOnMap && tripTrail.length > 1 ? tripTrail : buildTraveledSegment(livePolyline)),
     [showTripOnMap, tripTrail, livePolyline],
   );
   const remainingRouteCoords = useMemo(() => {
+    if (tripNavActive && tripNav.remainingCoords) return tripNav.remainingCoords;
     if (!isNavigating) return plannedRoute;
     return agentPosition ? sliceRemainingRoute(plannedRoute, agentPosition) : plannedRoute;
-  }, [isNavigating, plannedRoute, agentPosition]);
+  }, [tripNavActive, tripNav.remainingCoords, isNavigating, plannedRoute, agentPosition]);
 
   // Use the API's accurate distance for the selected mode; fall back to haversine if not yet loaded
   const totalRouteDistanceM = useMemo(() => {
@@ -2110,6 +2225,8 @@ function MapContent() {
           clockInPin={phase === 'idle' ? clockInPin : null}
           pinMode={pinMode}
           onMapPin={handleMapPin}
+          onMapReady={handleMapReady}
+          onRecenterWithoutPosition={handleShowMyLocation}
         />
       </div>
 
@@ -2132,7 +2249,7 @@ function MapContent() {
       )}
 
       {/* Top overlay: location card + arrival banner */}
-      {showMapChrome && (
+      {showMapChrome && !tripNavActive && (
         <div
           className={`relative z-10 flex flex-col w-full pt-[env(safe-area-inset-top,16px)] transition-all duration-300 ease-out ${
             isSheetCollapsed
@@ -2160,7 +2277,7 @@ function MapContent() {
       )}
 
       {/* Saved-location controls (hidden during active navigation) */}
-      {showMapChrome && phase !== 'activity_started' && (
+      {showMapChrome && phase !== 'activity_started' && !tripNavActive && (
         <div className="absolute right-4 bottom-[44%] z-20 flex flex-col gap-3 items-end pointer-events-none">
           {pinMode && (
             <div className="pointer-events-auto bg-[#09232D]/90 text-white text-xs font-semibold rounded-xl px-3 py-2 shadow-lg border border-white/10 max-w-[200px] text-right">
@@ -2182,25 +2299,75 @@ function MapContent() {
           </button>
           <button
             type="button"
-            onClick={handleSaveCurrentLocation}
-            className="pointer-events-auto w-12 h-12 rounded-full bg-white shadow-lg flex items-center justify-center active:scale-95 transition-transform border border-gray-100"
-            aria-label="Save current location"
-            title="Save current location"
+            onClick={handleShowMyLocation}
+            disabled={locating}
+            className="pointer-events-auto w-12 h-12 rounded-full bg-white shadow-lg flex items-center justify-center active:scale-95 transition-transform border border-gray-100 disabled:opacity-80"
+            aria-label="Show my location"
+            title="Show my location"
           >
-            <MapPin size={20} className="text-[#1D7293]" />
+            {locating ? (
+              <Loader2 size={20} className="animate-spin text-[#1D7293]" />
+            ) : (
+              <LocateFixed size={20} className="text-[#1D7293]" />
+            )}
           </button>
           <button
             type="button"
-            onClick={handleTogglePinMode}
+            onClick={() => (pinMode ? handleTogglePinMode() : setSaveMenuOpen(true))}
             className={`pointer-events-auto w-14 h-14 rounded-full shadow-lg flex items-center justify-center active:scale-95 transition-all ${
               pinMode ? 'bg-[#FD6046] text-white rotate-45' : 'bg-[#1D7293] text-white'
             }`}
-            aria-label={pinMode ? 'Cancel pin mode' : 'Add saved location'}
-            title={pinMode ? 'Cancel' : 'Add location'}
+            aria-label={pinMode ? 'Cancel pin mode' : 'Save a place'}
+            title={pinMode ? 'Cancel' : 'Save a place'}
           >
             <Plus size={26} />
           </button>
         </div>
+      )}
+
+      {/* After "Show my location": where you are, with "Save this spot". */}
+      {showMapChrome && youChip && phase !== 'activity_started' && !selectedDestination && (
+        <div className="absolute inset-x-4 top-[calc(env(safe-area-inset-top,16px)+150px)] z-20 flex justify-center pointer-events-none">
+          <YouAreHereChip
+            className="w-full max-w-md"
+            latitude={youChip.lat}
+            longitude={youChip.lng}
+            address={youChip.address}
+            onSave={() => {
+              setPendingPin({ lat: youChip.lat, lng: youChip.lng, address: youChip.address });
+              setYouChip(null);
+            }}
+            onClose={() => setYouChip(null)}
+          />
+        </div>
+      )}
+
+      <SavePlaceMenu open={saveMenuOpen} locating={locating} onChoose={handleSavePlaceChoice} onClose={() => setSaveMenuOpen(false)} />
+
+      {pickOnMap && (
+        <PlacePickerSheet
+          title={pickOnMap.mode === 'save' ? 'Pick the place to save' : 'Choose your destination'}
+          initial={{ latitude: pickOnMap.lat, longitude: pickOnMap.lng, address: null }}
+          onClose={() => setPickOnMap(null)}
+          onPick={(p) => {
+            const mode = pickOnMap.mode;
+            setPickOnMap(null);
+            if (mode === 'save') {
+              setPendingPin({ lat: p.latitude, lng: p.longitude, address: p.address });
+            } else {
+              handleSelectDestination({
+                name: p.address?.split(',')[0] || 'Dropped pin',
+                address: p.address ?? undefined,
+                latitude: p.latitude,
+                longitude: p.longitude,
+              });
+            }
+          }}
+        />
+      )}
+
+      {tripPreflightOpen && (
+        <FieldTripPreflightSheet open onClose={() => setTripPreflightOpen(false)} onReady={handleTripPreflightReady} />
       )}
 
       {/* Destination search overlay */}
@@ -2212,6 +2379,12 @@ function MapContent() {
           taskResults={taskDestOptions}
           onSelect={handleSelectDestination}
           onSelectSuggestion={handleDestSuggestionSelect}
+          onChooseOnMap={() => {
+            setIsDestSearchOpen(false);
+            setSearchQuery('');
+            setGeoDestResults([]);
+            openPickOnMap('destination');
+          }}
           onClose={() => {
             setIsDestSearchOpen(false);
             setSearchQuery('');
@@ -2239,8 +2412,22 @@ function MapContent() {
         />
       )}
 
+      {/* Trip toward a place: turn-by-turn view instead of the planner. */}
+      {showMapChrome && tripNavActive && placeDestination && (
+        <TripNavigationOverlay
+          destinationName={placeDestination.name}
+          maneuver={tripNav.maneuver}
+          remaining={tripNav.remaining}
+          speedKmh={lastPosition?.coords.speed != null && lastPosition.coords.speed >= 0 ? lastPosition.coords.speed * 3.6 : null}
+          rerouting={tripNav.rerouting}
+          ending={tripBusy || fieldTrip.local?.phase === 'ending'}
+          onEnd={handleEndTrip}
+          onOpenGoogleMaps={handleNavigatePlace}
+        />
+      )}
+
       {/* Bottom draggable sheet */}
-      {showMapChrome && (
+      {showMapChrome && !tripNavActive && (
         <MapBottomSheetDynamic visible onSnapChange={handleSheetSnapChange}>
           {phase === 'activity_started' ? (
             <NavigationRideSheet
@@ -2259,16 +2446,33 @@ function MapContent() {
             />
           ) : (
             <>
-              <RouteInfoSheet
+              <RouteModesSheet
                 transportMode={transportMode}
                 onSelectMode={setTransportMode}
-                etaByMode={etaByMode}
+                routes={modeRoutes}
+                hasDestination={selectedDestination != null}
+                loading={isRouteLoading}
+                onChooseDestination={handleOpenDestSearch}
                 onCancel={handleCancelRoute}
                 onOpenTasks={handleOpenTaskPicker}
                 onShare={handleShareDestination}
-                canCancel
-                isRouteLoading={isRouteLoading}
+                note={
+                  placeDestination && customOrigin
+                    ? 'Route from your chosen starting point. A trip records your real GPS path.'
+                    : null
+                }
               />
+              {placeDestination ? (
+                <div className="bg-[#F2F4F5] pt-3 pb-4">
+                  <TripStartButtons
+                    onTrip={onFieldTripNow}
+                    busy={tripBusy || (fieldTrip.local?.phase === 'ending')}
+                    onStartTrip={handleStartTrip}
+                    onNavigate={handleNavigatePlace}
+                    onEndTrip={handleEndTrip}
+                  />
+                </div>
+              ) : selectedDestination ? (
               <div className="bg-[#F2F4F5] px-4 pt-3 pb-4 flex flex-col gap-3">
                 <ActivityButton
                   phase={phase}
@@ -2287,6 +2491,7 @@ function MapContent() {
                   onProceed={() => void handleProceedWithGoogleMaps()}
                 />
               </div>
+              ) : null}
             </>
           )}
         </MapBottomSheetDynamic>
@@ -2316,6 +2521,7 @@ function MapContent() {
           latitude={pendingPin.lat}
           longitude={pendingPin.lng}
           initialAddress={pendingPin.address}
+          searchFirst={pendingPin.focusSearch}
           isSubmitting={isSavingLocation}
           onClose={() => setPendingPin(null)}
           onSubmit={handleSubmitSavedLocation}

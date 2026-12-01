@@ -1229,6 +1229,9 @@ class FieldActivitySessionService
             'latitude' => $stop->latitude,
             'longitude' => $stop->longitude,
             'address' => $stop->address,
+            // Precision, plus code and nearest landmark; maps_url opens the exact spot.
+            'place' => $stop->placePayload(),
+            'maps_url' => $stop->mapsUrl(),
             'duration_seconds' => (int) $stop->duration_seconds,
             'confidence' => (float) $stop->confidence,
             'match_type' => $stop->match_type?->value,

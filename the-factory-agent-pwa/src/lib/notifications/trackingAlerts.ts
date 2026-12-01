@@ -264,7 +264,7 @@ export async function notifyTrackingCompleted(
   await showDeviceAlert({
     title: 'Tracking completed',
     body: name
-      ? `${name} is done. Great work — location sharing has stopped.`
+      ? `${name} is done. Great work. Location sharing has stopped.`
       : 'Task complete. Location sharing has stopped.',
     tag: `tracking-completed-${taskId}`,
     url: buildMapTaskUrl(taskId),
