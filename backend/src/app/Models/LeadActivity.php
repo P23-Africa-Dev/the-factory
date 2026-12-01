@@ -36,6 +36,11 @@ class LeadActivity extends Model
         return $this->belongsTo(Lead::class);
     }
 
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
