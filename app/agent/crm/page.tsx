@@ -1249,7 +1249,7 @@ export default function CRMPage() {
               onPipelineChange={setSelectedPipelineId}
             />
             <span className="hidden sm:inline-block h-5 w-px bg-white/15 mx-1" aria-hidden="true" />
-            <button
+            {/* <button
               onClick={() => setShowFilter(true)}
               aria-pressed={selectedLabel !== "all"}
               title="Filter by stage"
@@ -1257,7 +1257,7 @@ export default function CRMPage() {
             >
               <Tag size={13} />
               {selectedStageName ? `Stage: ${selectedStageName}` : "Stage"}
-            </button>
+            </button> */}
             <LeadSortSelect
               value={leadSort}
               onChange={(next) => setFilter("sort", next === "newest" ? null : next)}
