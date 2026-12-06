@@ -1,6 +1,7 @@
 "use client";
 
 import { SafeItem, SafeSection } from "@/components/ui/safe-boundary";
+import { RecentActivityPanel } from "@/components/sales-engine/recent-activity-panel";
 import type { ReactNode } from "react";
 import "./sales-engine-workspace.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -102,6 +103,7 @@ import {
   type ContactSourceChip,
 } from "@/lib/enriched-lead-card";
 import {
+  fetchLeadRecentActivity,
   cancelDiscoveryRun,
   cancelReminder,
   fetchMetricsTrend,
@@ -1018,6 +1020,18 @@ function LeadInlineResults({
                           {contactLine}
                         </span>
                       )}
+                      {lead.contact_person && lead.contact_person_source && (
+                        <span className="text-[#09232d]/50" title="Where this person's name and role came from">
+                          · from{" "}
+                          {lead.contact_person_source_url ? (
+                            <a href={lead.contact_person_source_url} target="_blank" rel="noreferrer" className="underline">
+                              {lead.contact_person_source}
+                            </a>
+                          ) : (
+                            lead.contact_person_source
+                          )}
+                        </span>
+                      )}
                       {showLocation && (
                         <span className="text-[#09232d]/50">· {locationCaption}</span>
                       )}
@@ -1069,6 +1083,7 @@ function LeadInlineResults({
                       {lead.summary}
                     </p>
                   )}
+                  {typeof lead.id === "number" && lead.id > 0 && <LeadRecentActivityToggle leadId={lead.id} />}
                 </div>
 
                 <div className="shrink-0">
@@ -3162,6 +3177,31 @@ function SignalActionMenu({
           document.body
         )}
     </>
+  );
+}
+
+/** "Recent activity" on a lead card: loaded only when the user opens it. */
+function LeadRecentActivityToggle({ leadId }: { leadId: number }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="text-[8px] font-semibold text-[#087652] underline underline-offset-2 cursor-pointer"
+      >
+        {open ? "Hide recent activity" : "Recent activity"}
+      </button>
+      {open && (
+        <div className="mt-1 rounded-[10px] bg-[#f8f8f8] p-2">
+          <SafeSection name="lead-recent-activity" label="recent activity" compact>
+            <RecentActivityPanel recordKey={["lead", leadId]} load={() => fetchLeadRecentActivity(leadId)} />
+          </SafeSection>
+        </div>
+      )}
+    </div>
   );
 }
 
