@@ -21,6 +21,9 @@ import {
     getLead,
     getLeadPipeline,
     importCrmLeads,
+    updateCrmSettings,
+    getDuplicateLeadGroups,
+    mergeDuplicateLeads,
     getLeadCompanyGroups,
     mergeLeadsByCompany,
     listCrmLabels,
@@ -358,6 +361,58 @@ export function useCrmPreferences(
         },
         enabled: hasActiveApiSession(token) && !!companyId,
         staleTime: 1000 * 60 * 2,
+    });
+}
+
+/** Duplicate lead groups (same email or phone). Page 1 also carries counts for every lead. */
+export function useDuplicateLeadGroups(
+    params: { company_id?: number | string; pipeline_id?: number | string | null; page?: number; per_page?: number },
+    basePath: ApiRoleBasePath = "/admin",
+    enabled = true,
+) {
+    const token = typeof window !== "undefined" ? getAuthTokenFromDocument() : "";
+
+    return useQuery({
+        queryKey: [...CRM_KEYS.all, "duplicates", basePath, params],
+        queryFn: async () => {
+            const res = await getDuplicateLeadGroups(
+                { ...params, company_id: params.company_id as number | string },
+                token,
+                basePath,
+            );
+            return res.data;
+        },
+        enabled: enabled && hasActiveApiSession(token) && params.company_id != null,
+        staleTime: 1000 * 60,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function useMergeDuplicateLeads(basePath: ApiRoleBasePath = "/admin") {
+    const queryClient = useQueryClient();
+    const token = typeof window !== "undefined" ? getAuthTokenFromDocument() : "";
+
+    return useMutation({
+        mutationFn: (payload: { company_id: number | string; lead_ids: number[] }) =>
+            mergeDuplicateLeads(payload, token, basePath),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: CRM_KEYS.all });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        },
+    });
+}
+
+/** Owners/admins: organisation-wide CRM settings (bulk import on/off). */
+export function useUpdateCrmSettings(basePath: ApiRoleBasePath = "/admin") {
+    const queryClient = useQueryClient();
+    const token = typeof window !== "undefined" ? getAuthTokenFromDocument() : "";
+
+    return useMutation({
+        mutationFn: (payload: { company_id: number | string; bulk_import_enabled?: boolean }) =>
+            updateCrmSettings(payload, token, basePath),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: CRM_KEYS.all });
+        },
     });
 }
 

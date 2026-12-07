@@ -15,6 +15,7 @@ import { useAgentUploadsOverview, useCrmAssignees, useCrmLabels, useCrmLeadsAnal
 import { resolveCrmPipelineId } from "@/lib/crm/resolve-pipeline";
 import { AddLeadModal } from "@/components/crm/add-lead-modal";
 import { CrmImportExportButton } from "@/components/crm/crm-import-export-button";
+import { DuplicateBadge } from "@/components/crm/duplicate-badge";
 import { CRMPageSkeleton } from "@/components/crm/crm-page-skeleton";
 import { LeadsChart, TotalLeadsCard } from "@/components/crm/crm-summary-cards";
 import { CrmFilterBar, EMPTY_DATE_RANGE, type CrmDateRange } from "@/components/crm/crm-filter-bar";
@@ -236,6 +237,8 @@ function LeadCardView({
         <span className="text-[#9CA3AF] text-[11px] truncate min-w-0">{item.assignedBy ?? "Unassigned"}</span>
         <span className="text-[#9CA3AF] text-[11px] shrink-0">{item.time}</span>
       </div>
+
+      <DuplicateBadge leadId={item.id} />
 
       {onMoveToStage && stages && currentStageId && (
         <div className="relative md:hidden mt-3 pt-3 border-t border-gray-100 flex items-center justify-between">

@@ -9,7 +9,7 @@ import {
   subDays,
   subMonths,
 } from "date-fns";
-import { Briefcase, CalendarDays, ChevronDown, GitBranch, RotateCcw, Tag, UserRound, X } from "lucide-react";
+import { Briefcase, CalendarDays, ChevronDown, Copy, GitBranch, RotateCcw, Tag, UserRound, X } from "lucide-react";
 import { LEAD_INDUSTRIES } from "@/lib/crm/industries";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { CrmAssignee, CrmLabel, CrmPipeline } from "@/lib/api/crm";
@@ -73,6 +73,11 @@ type CrmFilterBarProps = {
   /** "Industry" shows only when a handler is passed. */
   industry?: string;
   onIndustryChange?: (industry: string) => void;
+  /** "Duplicates" shows only when a handler is passed. */
+  duplicatesOnly?: boolean;
+  onDuplicatesChange?: (on: boolean) => void;
+  /** Group count shown on the Duplicates toggle when known. */
+  duplicateGroupCount?: number | null;
   onClear: () => void;
 };
 
@@ -246,6 +251,9 @@ export function CrmFilterBar({
   assignedToLabel = null,
   industry = "",
   onIndustryChange,
+  duplicatesOnly = false,
+  onDuplicatesChange,
+  duplicateGroupCount = null,
   onClear,
 }: CrmFilterBarProps) {
   const pipelineName = pipelines.find((pipeline) => pipeline.id === selectedPipelineId)?.name;
@@ -268,13 +276,16 @@ export function CrmFilterBar({
       dateSummary && { key: "date", label: `Added ${dateSummary}`, remove: () => onDateRangeChange(EMPTY_DATE_RANGE) },
     onIndustryChange &&
       industry && { key: "industry", label: `Industry: ${industry}`, remove: () => onIndustryChange("") },
+    onDuplicatesChange &&
+      duplicatesOnly && { key: "duplicates", label: "Duplicates only", remove: () => onDuplicatesChange(false) },
   ].filter(Boolean) as { key: string; label: string; remove: () => void }[];
   const fieldCount =
     2 +
     (onCreatedByChange ? 1 : 0) +
     (onAssignedToChange ? 1 : 0) +
     (onDateRangeChange ? 1 : 0) +
-    (onIndustryChange ? 1 : 0);
+    (onIndustryChange ? 1 : 0) +
+    (onDuplicatesChange ? 1 : 0);
   const industryOptions = [
     { value: "", label: "Any industry" },
     ...(industry && !(LEAD_INDUSTRIES as readonly string[]).includes(industry) ? [{ value: industry, label: industry }] : []),
@@ -395,6 +406,25 @@ export function CrmFilterBar({
         <div>
           <FieldLabel icon={<CalendarDays size={11} />}>Date added</FieldLabel>
           <DateRangeField value={dateRange} onChange={onDateRangeChange} />
+        </div>
+        )}
+
+        {onDuplicatesChange && (
+        <div>
+          <FieldLabel icon={<Copy size={11} />}>Duplicates</FieldLabel>
+          <button
+            type="button"
+            aria-pressed={duplicatesOnly}
+            onClick={() => onDuplicatesChange(!duplicatesOnly)}
+            className={`${fieldCls(duplicatesOnly)} flex w-full items-center justify-between gap-2 px-3 text-left text-[12px]`}
+          >
+            <span>{duplicatesOnly ? "Showing duplicates" : "Show duplicates only"}</span>
+            {duplicatesOnly && duplicateGroupCount != null ? (
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">
+                {duplicateGroupCount} {duplicateGroupCount === 1 ? "group" : "groups"}
+              </span>
+            ) : null}
+          </button>
         </div>
         )}
       </div>
