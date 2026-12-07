@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { toast } from '@/lib/toast';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import { flattenApiError } from '@/lib/api/errors';
 import { useTodayAttendance, useClockIn, useClockOut } from '../queries';
 import { useFieldActivityReviewUi } from '@/manager/features/field-activity/reviewUiStore';
@@ -82,7 +83,8 @@ export function ClockInModal({ visible, onClose, onPendingChange }: ClockInModal
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 px-6 font-sans">
-      <div className="w-full max-w-sm rounded-[20px] bg-[#0B1E26] p-6 text-center border border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+      <div className="absolute inset-0" onClick={onClose} />
+      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-sm rounded-[20px] bg-[#0B1E26] p-6 text-center border border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
         <h3 className="text-xl font-bold text-white mb-3">
           {isClockedIn ? 'Clock Out' : 'Clock In'}
         </h3>
@@ -140,7 +142,7 @@ export function ClockInModal({ visible, onClose, onPendingChange }: ClockInModal
             )}
           </button>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>
   );
 }

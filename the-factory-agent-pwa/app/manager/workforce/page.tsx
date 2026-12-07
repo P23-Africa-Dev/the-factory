@@ -17,6 +17,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { ScreenErrorBoundary } from '@/components/shared/ScreenErrorBoundary';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import {
   useAdminAttendanceRecords,
   useAdminAttendanceSettings,
@@ -496,7 +497,9 @@ function WorkforceContent() {
       {/* Agent Attendance History Modal */}
       {inspectedUserId != null && (
         <div className="fixed inset-0 z-[10000] bg-black/75 backdrop-blur-sm flex items-end justify-center p-4">
-          <div className="w-full max-w-md bg-[#0B3343] border border-white/15 rounded-3xl p-5 max-h-[80vh] flex flex-col">
+          <div className="absolute inset-0" onClick={() => setInspectedUserId(null)} />
+          <SwipeableSheet onClose={() => setInspectedUserId(null)} className="relative z-10 w-full max-w-md bg-[#0B3343] border border-white/15 rounded-3xl p-5 max-h-[80vh] flex flex-col">
+            <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3 shrink-0" />
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="text-sm font-bold text-white">Agent Attendance Log</h3>
               <button
@@ -533,17 +536,20 @@ function WorkforceContent() {
                 ))
               )}
             </div>
-          </div>
+          </SwipeableSheet>
         </div>
       )}
 
       {/* Invite Internal User Modal */}
       {showInviteModal && (
         <div className="fixed inset-0 z-[10000] bg-black/75 backdrop-blur-sm flex items-end justify-center p-4">
-          <form
-            onSubmit={handleInviteSubmit}
-            className="w-full max-w-md max-h-[85dvh] overflow-y-auto bg-[#0B3343] border border-white/15 rounded-3xl p-5 space-y-3.5"
-          >
+          <div className="absolute inset-0" onClick={() => setShowInviteModal(false)} />
+          <SwipeableSheet onClose={() => setShowInviteModal(false)} className="relative z-10 w-full max-w-md max-h-[85dvh] overflow-y-auto bg-[#0B3343] border border-white/15 rounded-3xl p-5">
+            <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
+            <form
+              onSubmit={handleInviteSubmit}
+              className="space-y-3.5"
+            >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Invite Team Member</h3>
               <button
@@ -631,7 +637,8 @@ function WorkforceContent() {
             >
               {inviteMutation.isPending ? 'Sending Invite…' : 'Send Invitation'}
             </button>
-          </form>
+            </form>
+          </SwipeableSheet>
         </div>
       )}
       </div>

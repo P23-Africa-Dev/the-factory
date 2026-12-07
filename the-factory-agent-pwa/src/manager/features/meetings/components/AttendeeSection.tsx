@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
 import { useLeads } from '@/manager/features/crm';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import type { AttendeeCandidate } from '../types';
@@ -205,7 +206,8 @@ export function AttendeeSection({
             />
 
             {/* Picker Sheet Container */}
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setPickerOpen(false)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -270,7 +272,7 @@ export function AttendeeSection({
               >
                 Done
               </button>
-            </motion.div>
+            </SwipeableMotionSheet>
           </>
         )}
       </AnimatePresence>
@@ -289,7 +291,8 @@ export function AttendeeSection({
             />
 
             {/* Picker Sheet Container */}
-            <motion.div
+            <SwipeableMotionSheet
+              onClose={() => setLeadPickerOpen(false)}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -356,7 +359,7 @@ export function AttendeeSection({
               >
                 Done
               </button>
-            </motion.div>
+            </SwipeableMotionSheet>
           </>
         )}
       </AnimatePresence>

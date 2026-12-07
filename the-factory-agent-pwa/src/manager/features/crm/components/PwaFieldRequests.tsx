@@ -8,6 +8,7 @@ import { formatDistanceToNowStrict, parseISO } from 'date-fns';
 import { toast } from '@/lib/toast';
 import { getActiveCompanyId } from '@/lib/storage/stores';
 import { crmApi } from '@/manager/features/crm/api';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 import { crmKeys } from '@/manager/features/crm/queryKeys';
 import {
   FIELD_REQUESTS_PAGE_SIZE,
@@ -137,12 +138,14 @@ export function PwaFieldRequestsSheet({
   return (
     <div className="fixed inset-0 z-[11000] flex items-end justify-center bg-black/50">
       <button type="button" className="absolute inset-0" aria-label="Close field requests" onClick={onClose} />
-      <div
+      <SwipeableSheet
+        onClose={onClose}
         role="dialog"
         aria-modal="true"
         aria-label="Field requests"
         className="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-white/10 bg-[#0A1D25]"
       >
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3 shrink-0" />
         <div className="flex items-start justify-between px-5 pb-3 pt-5">
           <div>
             <p className="text-sm font-bold text-white">
@@ -307,7 +310,7 @@ export function PwaFieldRequestsSheet({
             </button>
           ) : null}
         </div>
-      </div>
+      </SwipeableSheet>
     </div>
   );
 }

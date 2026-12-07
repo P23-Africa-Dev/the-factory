@@ -4,6 +4,7 @@ import { useClientMounted } from '@/lib/use-client-mounted';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, CheckCircle2, X } from 'lucide-react';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 import type { Task } from '@/manager/features/tasks/types';
 import { taskApi } from '@/manager/features/tasks/api';
@@ -208,12 +209,15 @@ export function CompleteRequirementsSheet({
       aria-modal="true"
       aria-labelledby="complete-task-title"
     >
-      <div
-        className="relative bg-[#0B3343] border border-white/10 rounded-t-2xl sm:rounded-2xl w-full max-w-md shadow-2xl flex flex-col gap-4 text-white overflow-hidden"
+      {onDismiss && <div className="absolute inset-0" onClick={onDismiss} />}
+      <SwipeableSheet
+        onClose={onDismiss}
+        className="relative z-10 bg-[#0B3343] border border-white/10 rounded-t-2xl sm:rounded-2xl w-full max-w-md shadow-2xl flex flex-col gap-4 text-white overflow-hidden"
         style={{
           maxHeight: 'min(92vh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))',
         }}
       >
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3 sm:hidden shrink-0" />
         <div className="overflow-y-auto overscroll-contain p-6 flex flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -345,7 +349,7 @@ export function CompleteRequirementsSheet({
             </button>
           </div>
         </div>
-      </div>
+      </SwipeableSheet>
     </div>,
     document.body,
   );

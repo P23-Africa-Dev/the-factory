@@ -12,6 +12,7 @@ import { runFieldTripPreflight, type PreflightIssue, type PreflightResult, type 
 import type { TripPosition } from '../types';
 import { FieldTripTracker } from '../nativeTracker';
 import { OverlayPortal } from '@/components/shared/OverlayPortal';
+import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
 
 const STEPS: Array<{ key: PreflightStep; label: string; nativeOnly?: boolean }> = [
   { key: 'permission', label: 'Location permission' },
@@ -196,7 +197,9 @@ export function FieldTripPreflightSheet({
   return (
     <OverlayPortal>
     <div className="fixed inset-0 z-[10050] flex items-end justify-center bg-black/50" role="dialog" aria-modal="true" aria-label="Start field trip">
-      <div className="w-full max-w-md rounded-t-[28px] bg-[#0E2A36] px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-5 text-white shadow-2xl">
+      <div className="absolute inset-0" onClick={onClose} />
+      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md rounded-t-[28px] bg-[#0E2A36] px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4 text-white shadow-2xl">
+        <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-[16px] font-semibold">{issue ? ISSUE_COPY[issue].title : 'Getting ready…'}</h2>
           <button
@@ -279,7 +282,7 @@ export function FieldTripPreflightSheet({
             Cancel
           </button>
         )}
-      </div>
+      </SwipeableSheet>
     </div>
     </OverlayPortal>
   );
