@@ -483,6 +483,36 @@ class LeadController extends Controller
         );
     }
 
+    public function leadsTrend(Request $request): JsonResponse
+    {
+        $this->validateLeadListFilters($request);
+        $request->validate([
+            'period' => ['nullable', 'string', Rule::in(['week', 'month'])],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $trend = $this->leadService->leadsTrend(
+            $request->user(),
+            $this->resolveCompanyContextId($request->input('company_id')),
+            [
+                'search' => $request->string('search')->toString(),
+                'status' => $request->string('status')->toString(),
+                'pipeline_id' => $request->input('pipeline_id'),
+                'source' => $request->string('source')->toString(),
+                'assigned_to_user_id' => $request->input('assigned_to_user_id'),
+                'created_by_user_id' => $request->input('created_by_user_id'),
+                'industry' => $request->string('industry')->toString(),
+            ],
+            $request->string('period')->toString() ?: 'week',
+            $request->string('date')->toString() ?: null,
+        );
+
+        return $this->success(
+            message: 'CRM leads trend fetched successfully.',
+            data: $trend,
+        );
+    }
+
     public function pipelines(Request $request): JsonResponse
     {
         $companyId = $this->resolveCompanyContextId($request->input('company_id'));
