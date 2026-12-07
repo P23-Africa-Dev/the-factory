@@ -466,6 +466,72 @@ export type LeadCompanyGroup = {
     leads: LeadCompanyGroupLead[];
 };
 
+export type DuplicateLeadGroupLead = {
+    id: number;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    company_name: string | null;
+    status: string;
+    status_name: string | null;
+    created_at: string | null;
+    created_by: string | null;
+    /** The lead a merge keeps. */
+    is_oldest: boolean;
+    /** What this lead shares with others in the group. */
+    matched_on: Array<"email" | "phone">;
+};
+
+/** Leads that look like the same person: same email or same phone (incl. extra contacts). */
+export type DuplicateLeadGroup = {
+    key: string;
+    match: { type: "email" | "phone"; value: string };
+    can_merge: boolean;
+    leads: DuplicateLeadGroupLead[];
+};
+
+export type DuplicateLeadGroupsResult = {
+    groups: DuplicateLeadGroup[];
+    total_groups: number;
+    total_leads: number;
+    page: number;
+    last_page: number;
+    per_page: number;
+    /** Lead id -> how many other leads look like the same person. */
+    lead_counts: Record<string, number>;
+};
+
+export function getDuplicateLeadGroups(
+    params: { company_id: number | string; pipeline_id?: number | string | null; page?: number; per_page?: number },
+    token: string,
+    basePath: ApiRoleBasePath = "/admin"
+): Promise<ApiEnvelope<DuplicateLeadGroupsResult>> {
+    const query = buildQuery({
+        company_id: params.company_id,
+        pipeline_id: params.pipeline_id ?? undefined,
+        page: params.page,
+        per_page: params.per_page,
+    });
+    return apiRequest<DuplicateLeadGroupsResult>({
+        method: "GET",
+        path: withBase(basePath, `/crm/leads/duplicates${query}`),
+        token,
+    });
+}
+
+export function mergeDuplicateLeads(
+    payload: { company_id: number | string; lead_ids: number[] },
+    token: string,
+    basePath: ApiRoleBasePath = "/admin"
+): Promise<ApiEnvelope<MergeByCompanyResult>> {
+    return apiRequest<MergeByCompanyResult>({
+        method: "POST",
+        path: withBase(basePath, "/crm/leads/merge-duplicates"),
+        body: payload,
+        token,
+    });
+}
+
 export type MergeByCompanyResult = {
     lead: LeadApiItem;
     merged_count: number;
@@ -902,7 +968,26 @@ export function deleteCrmPipeline(
 export type CrmPreferences = {
     preferred_pipeline_id: number | null;
     company_default_pipeline_id: number | null;
+    /** Organisation switch (owners/admins): can anyone import leads from a file. */
+    bulk_import_enabled?: boolean;
 };
+
+export type CrmSettings = {
+    bulk_import_enabled: boolean;
+};
+
+export function updateCrmSettings(
+    payload: { company_id: number | string; bulk_import_enabled?: boolean },
+    token: string,
+    basePath: ApiRoleBasePath = "/admin"
+): Promise<ApiEnvelope<CrmSettings>> {
+    return apiRequest<CrmSettings>({
+        method: "PUT",
+        path: withBase(basePath, "/crm/settings"),
+        body: payload,
+        token,
+    });
+}
 
 export function getCrmPreferences(
     params: Pick<ListLeadsParams, "company_id">,
