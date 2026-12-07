@@ -229,7 +229,7 @@ export function LeadsChart({
                 value={anchor}
                 max={todayKey()}
                 onChange={(event) => event.target.value && setAnchor(event.target.value)}
-                className="w-26 bg-transparent text-[11px] outline-none [color-scheme:dark]"
+                className="w-30 bg-transparent text-[11px] outline-none [color-scheme:dark]"
               />
             ) : (
               <input
@@ -238,7 +238,7 @@ export function LeadsChart({
                 value={toMonthInputValue(anchor)}
                 max={todayKey().slice(0, 7)}
                 onChange={(event) => event.target.value && setAnchor(fromMonthInputValue(event.target.value))}
-                className="w-24 bg-transparent text-[11px] outline-none [color-scheme:dark]"
+                className="w-34 bg-transparent text-[11px] outline-none [color-scheme:dark]"
               />
             )}
           </label>
@@ -282,6 +282,10 @@ export function LeadsChart({
                 boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
                 padding: "6px 10px",
               }}
+              // The card sets white text; without these the date title is white on white.
+              labelStyle={{ color: "#0B1215", fontWeight: 600, marginBottom: 2 }}
+              itemStyle={{ color: "#0F766E", padding: 0 }}
+              separator=": "
               labelFormatter={(_, payload) => {
                 const date = payload?.[0]?.payload?.date as string | undefined;
                 return date ? trendPointTitle(date) : "";
