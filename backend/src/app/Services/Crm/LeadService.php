@@ -1105,6 +1105,108 @@ class LeadService
         ];
     }
 
+    /**
+     * New leads per day for one week (Mon to Sun) or one month, anchored on any day in it,
+     * so the CRM trend card can switch period and look back. Uses the board's filters
+     * except the created-date range: the period itself sets the dates.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function leadsTrend(User $user, ?int $companyId, array $filters, string $period = 'week', ?string $date = null): array
+    {
+        $context = $this->companyContextService->resolve($user, $companyId);
+        $resolvedCompanyId = (int) $context['company']->id;
+        $role = (string) $context['role'];
+        $this->ensureDefaultCrmSetup($resolvedCompanyId);
+
+        unset($filters['created_from'], $filters['created_to']);
+
+        $period = $period === 'month' ? 'month' : 'week';
+        $anchor = $date !== null && $date !== ''
+            ? Carbon::createFromFormat('Y-m-d', $date, (string) config('app.timezone'))->startOfDay()
+            : now()->startOfDay();
+
+        if ($period === 'month') {
+            $start = $anchor->copy()->startOfMonth()->startOfDay();
+            $end = $anchor->copy()->endOfMonth()->endOfDay();
+        } else {
+            $start = $anchor->copy()->startOfWeek(CarbonInterface::MONDAY)->startOfDay();
+            $end = $start->copy()->addDays(6)->endOfDay();
+        }
+
+        $query = Lead::query()->where('company_id', $resolvedCompanyId);
+        $this->applyLeadListFilters($query, $user, $role, $filters);
+
+        // One grouped query for the whole period.
+        $counts = (clone $query)
+            ->whereBetween('leads.created_at', [$start, $end])
+            ->selectRaw('DATE(leads.created_at) as day, COUNT(*) as total')
+            ->groupBy('day')
+            ->pluck('total', 'day')
+            ->mapWithKeys(static fn ($total, $day): array => [substr((string) $day, 0, 10) => (int) $total])
+            ->all();
+
+        $weekdayLabels = [1 => 'Mon', 2 => 'Tues', 3 => 'Weds', 4 => 'Thurs', 5 => 'Fri', 6 => 'Sat', 0 => 'Sun'];
+        $today = now()->startOfDay();
+        $points = [];
+        $total = 0;
+        $highlightDate = null;
+        $highlightValue = 0;
+
+        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+            $key = $day->toDateString();
+            $isFuture = $day->gt($today);
+            $value = $isFuture ? 0 : (int) ($counts[$key] ?? 0);
+            $total += $value;
+
+            $points[] = [
+                'date' => $key,
+                'label' => $period === 'month' ? (string) $day->day : ($weekdayLabels[$day->dayOfWeek] ?? $day->format('D')),
+                'value' => $value,
+                'is_future' => $isFuture,
+            ];
+
+            if ($value > $highlightValue) {
+                $highlightValue = $value;
+                $highlightDate = $key;
+            }
+        }
+
+        $earliest = (clone $query)->min('leads.created_at');
+
+        return [
+            'period' => $period,
+            'start' => $start->toDateString(),
+            'end' => $end->toDateString(),
+            'label' => $this->trendPeriodLabel($period, $start, $end),
+            'points' => $points,
+            'total' => $total,
+            'highlight_date' => $highlightDate,
+            'is_current' => $today->betweenIncluded($start, $end),
+            'has_next' => $end->copy()->addDay()->startOfDay()->lte($today),
+            'earliest_date' => $earliest !== null ? Carbon::parse((string) $earliest)->toDateString() : null,
+        ];
+    }
+
+    /** "17 to 23 Nov 2026", "28 Sep to 4 Oct 2026", "29 Dec 2025 to 4 Jan 2026", "October 2026". */
+    private function trendPeriodLabel(string $period, Carbon $start, Carbon $end): string
+    {
+        if ($period === 'month') {
+            return $start->format('F Y');
+        }
+
+        if ($start->year !== $end->year) {
+            return $start->format('j M Y') . ' to ' . $end->format('j M Y');
+        }
+
+        if ($start->month !== $end->month) {
+            return $start->format('j M') . ' to ' . $end->format('j M Y');
+        }
+
+        return $start->format('j') . ' to ' . $end->format('j M Y');
+    }
+
     public function listPipelines(User $user, ?int $companyId = null): Collection
     {
         $context = $this->companyContextService->resolve($user, $companyId);

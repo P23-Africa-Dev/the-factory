@@ -1298,6 +1298,64 @@ export function getAgentUploadsOverview(
     });
 }
 
+export type CrmTrendPeriod = "week" | "month";
+
+export type CrmTrendPoint = {
+    /** YYYY-MM-DD */
+    date: string;
+    /** "Mon"..."Sun" for a week, the day number for a month. */
+    label: string;
+    value: number;
+    is_future: boolean;
+};
+
+/** New leads per day for one week (Mon to Sun) or one month. */
+export type CrmLeadsTrend = {
+    period: CrmTrendPeriod;
+    start: string;
+    end: string;
+    /** "17 to 23 Nov 2026" or "October 2026" */
+    label: string;
+    points: CrmTrendPoint[];
+    total: number;
+    highlight_date: string | null;
+    is_current: boolean;
+    has_next: boolean;
+    earliest_date: string | null;
+};
+
+/** Board filters for the trend chart; it sets its own dates. */
+export type CrmLeadsTrendParams = Omit<CrmLeadsAnalyticsParams, "created_from" | "created_to"> & {
+    period?: CrmTrendPeriod;
+    /** Any day in the wanted week/month, YYYY-MM-DD. */
+    date?: string;
+};
+
+export function getCrmLeadsTrend(
+    params: CrmLeadsTrendParams,
+    token: string,
+    basePath: ApiRoleBasePath = "/admin"
+): Promise<ApiEnvelope<CrmLeadsTrend>> {
+    const query = buildQuery({
+        company_id: params.company_id,
+        pipeline_id: params.pipeline_id,
+        status: params.status,
+        source: params.source,
+        search: params.search,
+        created_by_user_id: params.created_by_user_id,
+        assigned_to_user_id: params.assigned_to_user_id,
+        industry: params.industry,
+        period: params.period,
+        date: params.date,
+    });
+
+    return apiRequest<CrmLeadsTrend>({
+        method: "GET",
+        path: withBase(basePath, `/crm/leads/trend${query}`),
+        token,
+    });
+}
+
 export function getCrmLeadsAnalytics(
     params: CrmLeadsAnalyticsParams,
     token: string,

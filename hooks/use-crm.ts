@@ -21,6 +21,7 @@ import {
     getLead,
     getLeadPipeline,
     importCrmLeads,
+    getCrmLeadsTrend,
     updateCrmSettings,
     getDuplicateLeadGroups,
     mergeDuplicateLeads,
@@ -62,6 +63,8 @@ import {
     type ApiRoleBasePath,
     type CrmLeadsAnalytics,
     type CrmLeadsAnalyticsParams,
+    type CrmLeadsTrend,
+    type CrmLeadsTrendParams,
     type CreateLeadPayload,
     type LeadDuplicateField,
     type LeadDuplicateMatch,
@@ -634,6 +637,27 @@ export function useCrmLeadsAnalytics(
         enabled: hasActiveApiSession(token) && !!params.company_id,
         staleTime: 1000 * 60,
         // Keep the cards steady while a new search or filter loads.
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** Leads trend for the CRM chart: one week or month, any period in the past. */
+export function useCrmLeadsTrend(
+    params: CrmLeadsTrendParams,
+    basePath: ApiRoleBasePath = "/admin",
+    enabled = true,
+) {
+    const token = typeof window !== "undefined" ? getAuthTokenFromDocument() : "";
+
+    return useQuery({
+        queryKey: ["crm", "leads-trend", basePath, params] as const,
+        queryFn: async (): Promise<CrmLeadsTrend> => {
+            const res = await getCrmLeadsTrend(params, token, basePath);
+            return res.data;
+        },
+        enabled: enabled && hasActiveApiSession(token) && !!params.company_id,
+        staleTime: 1000 * 60,
+        // Keep the line on screen while the next period loads.
         placeholderData: keepPreviousData,
     });
 }

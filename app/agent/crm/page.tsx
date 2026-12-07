@@ -1315,6 +1315,17 @@ export default function CRMPage() {
             isLoading={isAnalyticsLoading}
           />
           <LeadsChart
+            companyId={companyId ?? undefined}
+            apiBasePath={apiBasePath}
+            filters={{
+              search: debouncedSearch || undefined,
+              pipeline_id: selectedPipelineId ?? undefined,
+              status: selectedLabel === "all" ? undefined : selectedLabel,
+              source: agentUploadScope ? AGENT_UPLOAD_SOURCE_FILTER : undefined,
+              created_by_user_id: createdBy || undefined,
+              assigned_to_user_id: assignedTo || undefined,
+              industry: industryFilter || undefined,
+            }}
             dailyTrend={leadsAnalytics?.daily_trend}
             monthNewLeads={leadsAnalytics?.month_new_leads ?? 0}
             monthLabel={leadsAnalytics?.month_label ?? ""}

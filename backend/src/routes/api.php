@@ -748,6 +748,7 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
                     ->name('leads.export');
                 Route::get('/leads/pipeline', [LeadController::class, 'pipeline'])->name('leads.pipeline');
                 Route::get('/leads/analytics', [LeadController::class, 'leadsAnalytics'])->name('leads.analytics');
+                Route::get('/leads/trend', [LeadController::class, 'leadsTrend'])->name('leads.trend');
                 Route::get('/leads/agent-uploads-overview', [LeadController::class, 'agentUploadsOverview'])->name('leads.agent-uploads-overview');
                 Route::get('/pipelines', [LeadController::class, 'pipelines'])->name('pipelines.index');
                 Route::post('/pipelines', [LeadController::class, 'storePipeline'])
@@ -1044,6 +1045,7 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
                     ->name('leads.export');
                 Route::get('/leads/pipeline', [LeadController::class, 'pipeline'])->name('leads.pipeline');
                 Route::get('/leads/analytics', [LeadController::class, 'leadsAnalytics'])->name('leads.analytics');
+                Route::get('/leads/trend', [LeadController::class, 'leadsTrend'])->name('leads.trend');
                 Route::get('/leads/agent-uploads-overview', [LeadController::class, 'agentUploadsOverview'])->name('leads.agent-uploads-overview');
                 Route::get('/pipelines', [LeadController::class, 'pipelines'])->name('pipelines.index');
                 Route::get('/preferences', [LeadController::class, 'preferences'])->name('preferences.show');
@@ -1538,6 +1540,7 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
             ->name('leads.export');
         Route::get('/leads/pipeline', [LeadController::class, 'pipeline'])->name('leads.pipeline');
         Route::get('/leads/analytics', [LeadController::class, 'leadsAnalytics'])->name('leads.analytics');
+        Route::get('/leads/trend', [LeadController::class, 'leadsTrend'])->name('leads.trend');
         Route::get('/leads/agent-uploads-overview', [LeadController::class, 'agentUploadsOverview'])->name('leads.agent-uploads-overview');
         Route::get('/pipelines', [LeadController::class, 'pipelines'])->name('pipelines.index');
         Route::post('/pipelines', [LeadController::class, 'storePipeline'])
