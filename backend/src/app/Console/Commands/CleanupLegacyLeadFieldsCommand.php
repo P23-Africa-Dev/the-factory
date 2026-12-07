@@ -10,15 +10,20 @@ use App\Models\Lead;
 use App\Models\LeadFieldDefinition;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Custom lead fields created before lead-field management existed were all switched
  * to "universal" by the 2026_11_24 migration, so they show on every add-lead and
- * import form. That bulk update set no reviewer, which is how they are recognised:
- * active + universal + approved + reviewed_at IS NULL. (Fields made universal
- * through the app always record who approved them.)
+ * import form.
+ *
+ * They are recognised by when they became universal: active + universal + approved,
+ * with no review stamp or one older than the cutoff (--before, default: when lead-field
+ * management reached production, 2026-11-24 13:20 UTC). The old system stamped a
+ * reviewer too, so the stamp alone can't tell them apart; anything approved after the
+ * cutoff was a deliberate choice in the new system and is left alone.
  *
  * For each such field:
  *  - no lead (archived leads included) has a value for it -> the field is deleted;
@@ -31,7 +36,8 @@ class CleanupLegacyLeadFieldsCommand extends Command
 {
     protected $signature = 'crm:cleanup-legacy-lead-fields
         {company? : Limit to one company: numeric ID, public company ID, or exact name}
-        {--apply : Make the changes (without it, only report what would change)}';
+        {--apply : Make the changes (without it, only report what would change)}
+        {--before=2026-11-24 13:20:00 : UTC time lead-field management went live; fields made universal before it are legacy}';
 
     protected $description = 'Remove pre-management custom lead fields from every form: delete unused ones, make the rest lead-only';
 
@@ -48,7 +54,18 @@ class CleanupLegacyLeadFieldsCommand extends Command
             }
         }
 
-        $fields = $this->legacyUniversalFields($company?->id);
+        try {
+            $cutoff = Carbon::parse((string) $this->option('before'), 'UTC')
+                ->setTimezone((string) config('app.timezone'));
+        } catch (\Throwable) {
+            $this->error('Invalid --before time. Use e.g. "2026-11-24 13:20:00" (UTC).');
+
+            return self::FAILURE;
+        }
+
+        $this->line('Legacy = made universal before ' . $cutoff->copy()->utc()->toDateTimeString() . ' UTC.');
+
+        $fields = $this->legacyUniversalFields($company?->id, $cutoff);
 
         if ($fields->isEmpty()) {
             $this->info('No legacy universal lead fields found. Nothing to do.');
@@ -143,14 +160,16 @@ class CleanupLegacyLeadFieldsCommand extends Command
     /**
      * @return Collection<int, LeadFieldDefinition>
      */
-    private function legacyUniversalFields(?int $companyId): Collection
+    private function legacyUniversalFields(?int $companyId, Carbon $cutoff): Collection
     {
         return LeadFieldDefinition::query()
             ->where('status', LeadFieldStatus::ACTIVE->value)
             ->where('is_universal', true)
             ->where('universal_request_status', 'approved')
-            ->whereNull('reviewed_at')
-            ->whereNull('reviewed_by_user_id')
+            ->where(static function (Builder $query) use ($cutoff): void {
+                $query->whereNull('reviewed_at')
+                    ->orWhere('reviewed_at', '<', $cutoff);
+            })
             ->when($companyId !== null, static fn (Builder $query) => $query->where('company_id', $companyId))
             ->orderBy('company_id')
             ->orderBy('sort_order')
