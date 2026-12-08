@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { Loader2, Settings2 } from "lucide-react";
+import { toast } from "sonner";
 import { SettingsSectionCard } from "@/components/settings/settings-section-card";
 import { useSettingsAccess } from "@/hooks/use-settings-access";
 import { LeadFieldsManager } from "@/components/crm/lead-fields-manager";
 import { LabelManagerModal, PipelineManagerModal } from "@/components/crm/crm-toolbar-modals";
-import { useCrmLabels, useCrmPipelines } from "@/hooks/use-crm";
+import { useCrmLabels, useCrmPipelines, useCrmPreferences, useUpdateCrmSettings } from "@/hooks/use-crm";
 
 export function CrmSettingsPanel() {
-  const { companyId } = useSettingsAccess();
+  const { companyId, role } = useSettingsAccess();
+  // Only owners and admins may switch bulk import; supervisors see the state.
+  const canToggleImport = role === "owner" || role === "admin";
   const [showPipelines, setShowPipelines] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
   const [selectedPipelineId, setSelectedPipelineId] = useState<number | null>(null);
@@ -22,6 +25,22 @@ export function CrmSettingsPanel() {
     companyId ?? undefined,
     "/admin",
   );
+  const { data: preferences } = useCrmPreferences(companyId ?? undefined, "/admin");
+  const updateSettings = useUpdateCrmSettings("/admin");
+  const importEnabled = preferences?.bulk_import_enabled !== false;
+
+  const toggleImport = () => {
+    if (!companyId || !canToggleImport) return;
+    const next = !importEnabled;
+    updateSettings.mutate(
+      { company_id: companyId, bulk_import_enabled: next },
+      {
+        onSuccess: () => toast.success(next ? "Bulk import turned on" : "Bulk import turned off"),
+        onError: (error: unknown) =>
+          toast.error(error instanceof Error ? error.message : "Couldn't update bulk import."),
+      },
+    );
+  };
 
   if (!companyId) return null;
 
@@ -70,6 +89,34 @@ export function CrmSettingsPanel() {
                   Manage labels
                 </button>
               </div>
+            </div>
+            <div className="flex items-center gap-4 rounded-xl border border-gray-100 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-bold text-dash-dark">Bulk import</p>
+                <p className="mt-1 text-[12px] text-gray-500">
+                  Let everyone in your organisation import leads from a file. Export is not affected.
+                </p>
+                {!canToggleImport ? (
+                  <p className="mt-1 text-[11px] text-gray-400">Only owners and admins can change this.</p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={importEnabled}
+                aria-label="Bulk import"
+                disabled={!canToggleImport || updateSettings.isPending || !preferences}
+                onClick={toggleImport}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  importEnabled ? "bg-dash-dark" : "bg-gray-300"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${
+                    importEnabled ? "left-[22px]" : "left-0.5"
+                  }`}
+                />
+              </button>
             </div>
             <div className="rounded-xl border border-gray-100 p-4">
               <p className="text-[13px] font-bold text-dash-dark">Lead fields</p>

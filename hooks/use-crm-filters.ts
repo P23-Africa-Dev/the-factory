@@ -17,6 +17,7 @@ import { isLeadListSort, type LeadListSort } from "@/lib/api/crm";
  *   ?source=agent_upload
  *   ?industry=Fintech%20%26%20Payments
  *   ?sort=recent_activity (absent = newest first)
+ *   ?duplicates=1      (leads list: duplicate groups instead of the table)
  */
 export const CRM_FILTER_KEYS = [
   "pipeline",
@@ -29,13 +30,14 @@ export const CRM_FILTER_KEYS = [
   "source",
   "industry",
   "sort",
+  "duplicates",
 ] as const;
 
 export type CrmFilterKey = (typeof CRM_FILTER_KEYS)[number];
 export type CrmFilters = Partial<Record<CrmFilterKey, string>>;
 
 /** Filters that count toward the "N active" badge (pipeline and search have their own UI). */
-const COUNTED_FILTERS: CrmFilterKey[] = ["stage", "created_by", "assigned_to", "from", "industry", "source"];
+const COUNTED_FILTERS: CrmFilterKey[] = ["stage", "created_by", "assigned_to", "from", "industry", "source", "duplicates"];
 
 export function readCrmFilters(params: URLSearchParams | { get(name: string): string | null }): CrmFilters {
   const filters: CrmFilters = {};

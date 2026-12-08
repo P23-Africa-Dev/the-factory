@@ -7,6 +7,7 @@ namespace App\Services\Crm;
 use App\Enums\NotificationCategory;
 use App\Enums\NotificationPriority;
 use App\Models\CompanyLocation;
+use App\Models\Company;
 use App\Models\Lead;
 use App\Models\LeadActivity;
 use App\Models\LeadFieldDefinition;
@@ -1104,6 +1105,108 @@ class LeadService
         ];
     }
 
+    /**
+     * New leads per day for one week (Mon to Sun) or one month, anchored on any day in it,
+     * so the CRM trend card can switch period and look back. Uses the board's filters
+     * except the created-date range: the period itself sets the dates.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function leadsTrend(User $user, ?int $companyId, array $filters, string $period = 'week', ?string $date = null): array
+    {
+        $context = $this->companyContextService->resolve($user, $companyId);
+        $resolvedCompanyId = (int) $context['company']->id;
+        $role = (string) $context['role'];
+        $this->ensureDefaultCrmSetup($resolvedCompanyId);
+
+        unset($filters['created_from'], $filters['created_to']);
+
+        $period = $period === 'month' ? 'month' : 'week';
+        $anchor = $date !== null && $date !== ''
+            ? Carbon::createFromFormat('Y-m-d', $date, (string) config('app.timezone'))->startOfDay()
+            : now()->startOfDay();
+
+        if ($period === 'month') {
+            $start = $anchor->copy()->startOfMonth()->startOfDay();
+            $end = $anchor->copy()->endOfMonth()->endOfDay();
+        } else {
+            $start = $anchor->copy()->startOfWeek(CarbonInterface::MONDAY)->startOfDay();
+            $end = $start->copy()->addDays(6)->endOfDay();
+        }
+
+        $query = Lead::query()->where('company_id', $resolvedCompanyId);
+        $this->applyLeadListFilters($query, $user, $role, $filters);
+
+        // One grouped query for the whole period.
+        $counts = (clone $query)
+            ->whereBetween('leads.created_at', [$start, $end])
+            ->selectRaw('DATE(leads.created_at) as day, COUNT(*) as total')
+            ->groupBy('day')
+            ->pluck('total', 'day')
+            ->mapWithKeys(static fn ($total, $day): array => [substr((string) $day, 0, 10) => (int) $total])
+            ->all();
+
+        $weekdayLabels = [1 => 'Mon', 2 => 'Tues', 3 => 'Weds', 4 => 'Thurs', 5 => 'Fri', 6 => 'Sat', 0 => 'Sun'];
+        $today = now()->startOfDay();
+        $points = [];
+        $total = 0;
+        $highlightDate = null;
+        $highlightValue = 0;
+
+        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+            $key = $day->toDateString();
+            $isFuture = $day->gt($today);
+            $value = $isFuture ? 0 : (int) ($counts[$key] ?? 0);
+            $total += $value;
+
+            $points[] = [
+                'date' => $key,
+                'label' => $period === 'month' ? (string) $day->day : ($weekdayLabels[$day->dayOfWeek] ?? $day->format('D')),
+                'value' => $value,
+                'is_future' => $isFuture,
+            ];
+
+            if ($value > $highlightValue) {
+                $highlightValue = $value;
+                $highlightDate = $key;
+            }
+        }
+
+        $earliest = (clone $query)->min('leads.created_at');
+
+        return [
+            'period' => $period,
+            'start' => $start->toDateString(),
+            'end' => $end->toDateString(),
+            'label' => $this->trendPeriodLabel($period, $start, $end),
+            'points' => $points,
+            'total' => $total,
+            'highlight_date' => $highlightDate,
+            'is_current' => $today->betweenIncluded($start, $end),
+            'has_next' => $end->copy()->addDay()->startOfDay()->lte($today),
+            'earliest_date' => $earliest !== null ? Carbon::parse((string) $earliest)->toDateString() : null,
+        ];
+    }
+
+    /** "17 to 23 Nov 2026", "28 Sep to 4 Oct 2026", "29 Dec 2025 to 4 Jan 2026", "October 2026". */
+    private function trendPeriodLabel(string $period, Carbon $start, Carbon $end): string
+    {
+        if ($period === 'month') {
+            return $start->format('F Y');
+        }
+
+        if ($start->year !== $end->year) {
+            return $start->format('j M Y') . ' to ' . $end->format('j M Y');
+        }
+
+        if ($start->month !== $end->month) {
+            return $start->format('j M') . ' to ' . $end->format('j M Y');
+        }
+
+        return $start->format('j') . ' to ' . $end->format('j M Y');
+    }
+
     public function listPipelines(User $user, ?int $companyId = null): Collection
     {
         $context = $this->companyContextService->resolve($user, $companyId);
@@ -1208,7 +1311,52 @@ class LeadService
         return [
             'preferred_pipeline_id' => $this->getPreferredPipelineId((int) $user->id, $resolvedCompanyId),
             'company_default_pipeline_id' => $this->getCompanyDefaultPipelineId($resolvedCompanyId),
+            'bulk_import_enabled' => $this->bulkImportEnabled($context['company']),
         ];
+    }
+
+    /**
+     * Organisation-wide CRM settings. Only owners and admins may change them.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{bulk_import_enabled: bool}
+     */
+    public function updateCrmSettings(User $user, array $payload): array
+    {
+        $context = $this->companyContextService->resolve($user, $payload['company_id'] ?? null);
+        $this->ensureOwnerOrAdmin((string) $context['role']);
+
+        /** @var Company $company */
+        $company = $context['company'];
+
+        if (array_key_exists('bulk_import_enabled', $payload)) {
+            $company->forceFill(['crm_bulk_import_enabled' => (bool) $payload['bulk_import_enabled']])->save();
+        }
+
+        return ['bulk_import_enabled' => $this->bulkImportEnabled($company->fresh())];
+    }
+
+    private function bulkImportEnabled(?Company $company): bool
+    {
+        return (bool) ($company?->crm_bulk_import_enabled ?? true);
+    }
+
+    private function ensureBulkImportEnabled(?Company $company): void
+    {
+        if (! $this->bulkImportEnabled($company)) {
+            throw ValidationException::withMessages([
+                'import' => ['Bulk import is turned off for your organisation. Ask an owner or admin to turn it on.'],
+            ]);
+        }
+    }
+
+    private function ensureOwnerOrAdmin(string $role): void
+    {
+        if (! in_array($role, ['owner', 'admin'], true)) {
+            throw ValidationException::withMessages([
+                'authorization' => ['Only owners and admins can change CRM settings.'],
+            ]);
+        }
     }
 
     /**
@@ -1638,6 +1786,7 @@ class LeadService
         $this->ensureCanCreateLeads($role);
         $companyId = (int) $context['company']->id;
         $this->ensureDefaultCrmSetup($companyId);
+        $this->ensureBulkImportEnabled($context['company']);
 
         $pipelineId = (int) ($payload['pipeline_id'] ?? 0);
         $this->assertPipelineInCompany($companyId, $pipelineId);
@@ -1884,6 +2033,7 @@ class LeadService
         $this->ensureCanCreateLeads($role);
         $companyId = (int) $context['company']->id;
         $this->ensureDefaultCrmSetup($companyId);
+        $this->ensureBulkImportEnabled($context['company']);
 
         $pipelineId = (int) ($payload['pipeline_id'] ?? 0);
         $this->assertPipelineInCompany($companyId, $pipelineId);
@@ -3134,22 +3284,7 @@ class LeadService
         $role = (string) $context['role'];
         $this->ensureCanCreateLeads($role);
 
-        $ids = collect($leadIds)->map(static fn($id): int => (int) $id)->filter()->unique()->values();
-        if ($ids->count() < 2) {
-            throw ValidationException::withMessages(['lead_ids' => ['Pick at least two leads to merge.']]);
-        }
-
-        $leads = Lead::query()
-            ->where('company_id', $resolvedCompanyId)
-            ->whereIn('id', $ids->all())
-            ->with('contacts')
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get();
-
-        if ($leads->count() !== $ids->count()) {
-            throw ValidationException::withMessages(['lead_ids' => ['Some of these leads no longer exist or are outside your company.']]);
-        }
+        $leads = $this->loadLeadsForMerge($resolvedCompanyId, $leadIds);
 
         $keys = $leads->map(static fn(Lead $lead): ?string => CompanyNameKey::key($lead->company_name))->unique()->values();
         if ($keys->count() !== 1 || $keys->first() === null) {
@@ -3168,7 +3303,56 @@ class LeadService
         $otherIds = $others->pluck('id')->map(static fn($id): int => (int) $id)->all();
         $companyName = $this->preferredCompanySpelling($leads->all());
 
-        DB::transaction(function () use ($survivor, $others, $otherIds, $companyName, $user, $resolvedCompanyId): void {
+        $this->mergeLeadsInto(
+            survivor: $survivor,
+            others: $others,
+            user: $user,
+            companyId: $resolvedCompanyId,
+            survivorUpdates: ['name' => $companyName, 'company_name' => $companyName],
+            auditTitle: 'Merged ' . count($otherIds) . ' ' . (count($otherIds) === 1 ? 'lead' : 'leads') . ' into this company lead',
+        );
+
+        $survivor = $survivor->fresh();
+
+        $this->notifyLeadRecipients(
+            lead: $survivor,
+            actor: $user,
+            type: 'crm.lead_updated',
+            title: 'CRM leads merged',
+            message: "Leads at '{$companyName}' were merged into one company lead.",
+            priority: NotificationPriority::NORMAL->value,
+        );
+
+        return [
+            'lead' => $this->findForUser($user, $survivor, $resolvedCompanyId),
+            'merged_count' => count($otherIds),
+            'merged_lead_ids' => $otherIds,
+        ];
+    }
+
+    /**
+     * @param  array<int, Lead>  $leads
+     */
+    /**
+     * Move every other lead into the survivor in one transaction: contacts (deduped by
+     * email/phone), notes, activities, emails, meetings, field stops and map locations;
+     * fill the survivor's blank fields; keep a conversion; log an audit activity; then
+     * soft-delete the others. Shared by company merge and duplicate merge.
+     *
+     * @param  Collection<int, Lead>  $others
+     * @param  array<string, mixed>  $survivorUpdates
+     */
+    private function mergeLeadsInto(
+        Lead $survivor,
+        Collection $others,
+        User $user,
+        int $companyId,
+        array $survivorUpdates,
+        string $auditTitle,
+    ): void {
+        $otherIds = $others->pluck('id')->map(static fn($id): int => (int) $id)->all();
+
+        DB::transaction(function () use ($survivor, $others, $otherIds, $survivorUpdates, $auditTitle, $user, $companyId): void {
             // 1. Contacts: survivor's first, then each other lead's, skipping repeats by email/phone.
             $contacts = $this->contactsForMerge($survivor);
             $seenEmails = [];
@@ -3228,8 +3412,8 @@ class LeadService
                 DB::table('leads')->whereIn('id', $otherIds)->update(['company_location_id' => null]);
             }
 
-            // 4. Survivor fields: company name; blanks filled from the others; stage/owner kept.
-            $updates = ['name' => $companyName, 'company_name' => $companyName];
+            // 4. Survivor fields: caller's updates (e.g. company name); blanks filled from the others; stage/owner kept.
+            $updates = $survivorUpdates;
             foreach (['email', 'phone', 'location', 'company_email', 'website', 'position', 'industry', 'profile_urls', 'next_action', 'budget_amount', 'budget_currency', 'last_interaction', 'last_interaction_at'] as $field) {
                 if ($this->isBlankLeadValue($survivor->{$field})) {
                     $filler = $others->first(fn(Lead $lead): bool => ! $this->isBlankLeadValue($lead->{$field}));
@@ -3269,10 +3453,10 @@ class LeadService
             // 5. Audit trail on the survivor.
             LeadActivity::create([
                 'lead_id' => (int) $survivor->id,
-                'company_id' => $resolvedCompanyId,
+                'company_id' => $companyId,
                 'created_by_user_id' => (int) $user->id,
                 'type' => 'merge',
-                'title' => 'Merged ' . count($otherIds) . ' ' . (count($otherIds) === 1 ? 'lead' : 'leads') . ' into this company lead',
+                'title' => $auditTitle,
                 'description' => 'Merged: ' . $others->pluck('name')->implode(', '),
                 'happened_at' => now(),
                 'meta' => ['merged_lead_ids' => $otherIds],
@@ -3283,6 +3467,157 @@ class LeadService
                 $other->delete();
             }
         });
+    }
+
+    /**
+     * Load the leads to merge, oldest first, all in this company.
+     *
+     * @param  array<int, int|string>  $leadIds
+     * @return \Illuminate\Database\Eloquent\Collection<int, Lead>
+     */
+    private function loadLeadsForMerge(int $companyId, array $leadIds): \Illuminate\Database\Eloquent\Collection
+    {
+        $ids = collect($leadIds)->map(static fn($id): int => (int) $id)->filter()->unique()->values();
+        if ($ids->count() < 2) {
+            throw ValidationException::withMessages(['lead_ids' => ['Pick at least two leads to merge.']]);
+        }
+
+        $leads = Lead::query()
+            ->where('company_id', $companyId)
+            ->whereIn('id', $ids->all())
+            ->with('contacts')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        if ($leads->count() !== $ids->count()) {
+            throw ValidationException::withMessages(['lead_ids' => ['Some of these leads no longer exist or are outside your company.']]);
+        }
+
+        return $leads;
+    }
+
+    /**
+     * Groups of leads that look like the same person: same email (any case) or same phone
+     * (digits only, 7+ digits), on the lead or on any of its contacts. Leads linked through
+     * a chain (A~B by email, B~C by phone) form one group. Oldest lead first in each group.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function duplicateGroups(User $user, array $filters = [], int $page = 1, int $perPage = 10): array
+    {
+        $context = $this->companyContextService->resolve($user, $filters['company_id'] ?? null);
+        $companyId = (int) $context['company']->id;
+        $role = (string) $context['role'];
+        $this->ensureDefaultCrmSetup($companyId);
+
+        $query = Lead::query()
+            ->where('company_id', $companyId)
+            ->with(['contacts:id,lead_id,email,phone', 'creator:id,name']);
+        if ($role === 'agent') {
+            $this->applyAgentLeadScope($query, (int) $user->id);
+        }
+        if (! empty($filters['pipeline_id'])) {
+            $query->where('pipeline_id', (int) $filters['pipeline_id']);
+        }
+
+        $leads = $query->get([
+            'id', 'name', 'email', 'phone', 'company_name', 'status', 'pipeline_id',
+            'created_at', 'updated_at', 'created_by_user_id', 'assigned_to_user_id',
+        ])->keyBy('id');
+
+        $groups = $this->groupDuplicateLeads($leads);
+        $labelNames = LeadLabel::query()->where('company_id', $companyId)->pluck('name', 'slug')->all();
+
+        $leadCounts = [];
+        foreach ($groups as $group) {
+            foreach ($group['ids'] as $id) {
+                $leadCounts[$id] = count($group['ids']) - 1;
+            }
+        }
+
+        $perPage = max(1, min($perPage, 50));
+        $totalGroups = count($groups);
+        $lastPage = max(1, (int) ceil($totalGroups / $perPage));
+        $page = max(1, min($page, $lastPage));
+
+        $pageGroups = array_map(function (array $group) use ($leads, $labelNames, $role, $user): array {
+            $groupLeads = array_map(static fn(int $id): Lead => $leads[$id], $group['ids']);
+
+            return [
+                'key' => $group['key'],
+                'match' => $group['match'],
+                'can_merge' => $this->canMergeLeads($role, (int) $user->id, $groupLeads),
+                'leads' => array_map(static function (Lead $lead) use ($group, $labelNames): array {
+                    return [
+                        'id' => (int) $lead->id,
+                        'name' => (string) $lead->name,
+                        'email' => $lead->email,
+                        'phone' => $lead->phone,
+                        'company_name' => $lead->company_name,
+                        'status' => (string) $lead->status,
+                        'status_name' => $labelNames[(string) $lead->status] ?? null,
+                        'created_at' => $lead->created_at?->toIso8601String(),
+                        'created_by' => $lead->creator?->name,
+                        'is_oldest' => (int) $lead->id === $group['ids'][0],
+                        'matched_on' => $group['matched_on'][(int) $lead->id] ?? [],
+                    ];
+                }, $groupLeads),
+            ];
+        }, array_slice($groups, ($page - 1) * $perPage, $perPage));
+
+        return [
+            'groups' => $pageGroups,
+            'total_groups' => $totalGroups,
+            'total_leads' => count($leadCounts),
+            'page' => $page,
+            'last_page' => $lastPage,
+            'per_page' => $perPage,
+            'lead_counts' => (object) $leadCounts,
+        ];
+    }
+
+    /**
+     * Merge a duplicate group into its oldest lead, which keeps its own name. The leads must
+     * all be linked by the duplicate rule (same email or phone, directly or through a chain).
+     *
+     * @param  array<int, int|string>  $leadIds
+     * @return array{lead: Lead, merged_count: int, merged_lead_ids: array<int, int>}
+     */
+    public function mergeDuplicateLeads(User $user, array $leadIds, ?int $companyId = null): array
+    {
+        $context = $this->companyContextService->resolve($user, $companyId);
+        $resolvedCompanyId = (int) $context['company']->id;
+        $role = (string) $context['role'];
+        $this->ensureCanCreateLeads($role);
+
+        $leads = $this->loadLeadsForMerge($resolvedCompanyId, $leadIds);
+
+        $groups = $this->groupDuplicateLeads($leads->keyBy('id'));
+        if (count($groups) !== 1 || count($groups[0]['ids']) !== $leads->count()) {
+            throw ValidationException::withMessages(['lead_ids' => ["These leads aren't duplicates of each other (no shared email or phone)."]]);
+        }
+
+        if (! $this->canMergeLeads($role, (int) $user->id, $leads->all())) {
+            throw ValidationException::withMessages([
+                'authorization' => ['You can only merge leads you created or are assigned to. Ask a manager to merge these.'],
+            ]);
+        }
+
+        /** @var Lead $survivor */
+        $survivor = $leads->first();
+        $others = $leads->slice(1)->values();
+        $otherIds = $others->pluck('id')->map(static fn($id): int => (int) $id)->all();
+
+        $this->mergeLeadsInto(
+            survivor: $survivor,
+            others: $others,
+            user: $user,
+            companyId: $resolvedCompanyId,
+            survivorUpdates: [],
+            auditTitle: 'Merged ' . count($otherIds) . ' duplicate ' . (count($otherIds) === 1 ? 'lead' : 'leads') . ' into this lead',
+        );
 
         $survivor = $survivor->fresh();
 
@@ -3290,8 +3625,8 @@ class LeadService
             lead: $survivor,
             actor: $user,
             type: 'crm.lead_updated',
-            title: 'CRM leads merged',
-            message: "Leads at '{$companyName}' were merged into one company lead.",
+            title: 'Duplicate leads merged',
+            message: "Duplicates of '{$survivor->name}' were merged into one lead.",
             priority: NotificationPriority::NORMAL->value,
         );
 
@@ -3303,8 +3638,141 @@ class LeadService
     }
 
     /**
-     * @param  array<int, Lead>  $leads
+     * Union-find over shared email/phone keys. Returns groups of 2+ leads, oldest first in
+     * each group, groups ordered by most recent activity.
+     *
+     * @param  Collection<int, Lead>  $leads  keyed by id
+     * @return list<array{key: string, ids: list<int>, match: array{type: string, value: string}, matched_on: array<int, list<string>>}>
      */
+    private function groupDuplicateLeads(Collection $leads): array
+    {
+        $parent = [];
+        $find = function (int $id) use (&$parent, &$find): int {
+            if ($parent[$id] === $id) {
+                return $id;
+            }
+            $parent[$id] = $find($parent[$id]);
+
+            return $parent[$id];
+        };
+
+        $keyOwner = [];
+        $keyLeads = [];
+        $keyDisplay = [];
+        foreach ($leads as $lead) {
+            $id = (int) $lead->id;
+            $parent[$id] = $id;
+        }
+
+        foreach ($leads as $lead) {
+            $id = (int) $lead->id;
+            foreach ($this->duplicateKeysForLead($lead) as $key => $display) {
+                $keyDisplay[$key] ??= $display;
+                $keyLeads[$key][$id] = true;
+                if (isset($keyOwner[$key])) {
+                    $a = $find($id);
+                    $b = $find($keyOwner[$key]);
+                    if ($a !== $b) {
+                        $parent[$a] = $b;
+                    }
+                } else {
+                    $keyOwner[$key] = $id;
+                }
+            }
+        }
+
+        $members = [];
+        foreach ($leads as $lead) {
+            $members[$find((int) $lead->id)][] = (int) $lead->id;
+        }
+
+        $groups = [];
+        foreach ($members as $ids) {
+            if (count($ids) < 2) {
+                continue;
+            }
+
+            usort($ids, static function (int $a, int $b) use ($leads): int {
+                return [$leads[$a]->created_at?->getTimestamp() ?? 0, $a] <=> [$leads[$b]->created_at?->getTimestamp() ?? 0, $b];
+            });
+
+            // Keys shared by 2+ leads of this group; the most shared one names the group.
+            $shared = [];
+            foreach ($keyLeads as $key => $holders) {
+                $inGroup = array_values(array_intersect($ids, array_keys($holders)));
+                if (count($inGroup) >= 2) {
+                    $shared[$key] = $inGroup;
+                }
+            }
+            uksort($shared, static fn(string $a, string $b): int => [count($shared[$b]), $a] <=> [count($shared[$a]), $b]);
+            $mainKey = (string) array_key_first($shared);
+
+            $matchedOn = [];
+            foreach ($shared as $key => $holders) {
+                foreach ($holders as $holder) {
+                    $matchedOn[$holder][] = str_starts_with($key, 'email:') ? 'email' : 'phone';
+                }
+            }
+            foreach ($matchedOn as $holder => $types) {
+                $matchedOn[$holder] = array_values(array_unique($types));
+            }
+
+            $latest = max(array_map(static fn(int $id): int => $leads[$id]->updated_at?->getTimestamp() ?? 0, $ids));
+
+            $groups[] = [
+                'key' => $mainKey,
+                'ids' => $ids,
+                'match' => [
+                    'type' => str_starts_with($mainKey, 'email:') ? 'email' : 'phone',
+                    'value' => (string) ($keyDisplay[$mainKey] ?? ''),
+                ],
+                'matched_on' => $matchedOn,
+                '_latest' => $latest,
+            ];
+        }
+
+        usort($groups, static fn(array $a, array $b): int => [$b['_latest'], $b['ids'][0]] <=> [$a['_latest'], $a['ids'][0]]);
+
+        return array_map(static function (array $group): array {
+            unset($group['_latest']);
+
+            return $group;
+        }, $groups);
+    }
+
+    /**
+     * Comparison keys for one lead => how to show them: "email:ada@acme.com" => "ada@acme.com",
+     * "phone:2348012345678" => "+234 801 234 5678" (as first typed).
+     *
+     * @return array<string, string>
+     */
+    private function duplicateKeysForLead(Lead $lead): array
+    {
+        $keys = [];
+        $emails = [$lead->email];
+        $phones = [$lead->phone];
+        foreach ($lead->contacts ?? [] as $contact) {
+            $emails[] = $contact->email;
+            $phones[] = $contact->phone;
+        }
+
+        foreach ($emails as $email) {
+            $normalized = Str::lower(trim((string) $email));
+            if ($normalized !== '') {
+                $keys['email:' . $normalized] ??= trim((string) $email);
+            }
+        }
+
+        foreach ($phones as $phone) {
+            $digits = $this->normalizePhoneDigits($phone !== null ? (string) $phone : null);
+            if ($digits !== null && strlen($digits) >= 7) {
+                $keys['phone:' . $digits] ??= trim((string) $phone);
+            }
+        }
+
+        return $keys;
+    }
+
     private function canMergeLeads(string $role, int $userId, array $leads): bool
     {
         if (in_array($role, ['owner', 'admin', 'supervisor'], true)) {
