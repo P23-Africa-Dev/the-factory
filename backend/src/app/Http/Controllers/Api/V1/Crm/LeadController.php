@@ -141,6 +141,55 @@ class LeadController extends Controller
         );
     }
 
+    public function duplicates(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'company_id' => ['nullable', 'integer'],
+            'pipeline_id' => ['nullable', 'integer'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $result = $this->leadService->duplicateGroups(
+            $request->user(),
+            [
+                'company_id' => $this->resolveCompanyContextId($data['company_id'] ?? null),
+                'pipeline_id' => $data['pipeline_id'] ?? null,
+            ],
+            (int) ($data['page'] ?? 1),
+            (int) ($data['per_page'] ?? 10),
+        );
+
+        return $this->success(
+            message: 'Duplicate lead groups fetched successfully.',
+            data: $result,
+        );
+    }
+
+    public function mergeDuplicates(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'company_id' => ['nullable', 'integer'],
+            'lead_ids' => ['required', 'array', 'min:2', 'max:200'],
+            'lead_ids.*' => ['integer'],
+        ]);
+
+        $result = $this->leadService->mergeDuplicateLeads(
+            $request->user(),
+            $data['lead_ids'],
+            $this->resolveCompanyContextId($data['company_id'] ?? null),
+        );
+
+        return $this->success(
+            message: 'Duplicate leads merged.',
+            data: [
+                'lead' => new LeadResource($result['lead']),
+                'merged_count' => $result['merged_count'],
+                'merged_lead_ids' => $result['merged_lead_ids'],
+            ],
+        );
+    }
+
     public function mergeByCompany(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -434,6 +483,36 @@ class LeadController extends Controller
         );
     }
 
+    public function leadsTrend(Request $request): JsonResponse
+    {
+        $this->validateLeadListFilters($request);
+        $request->validate([
+            'period' => ['nullable', 'string', Rule::in(['week', 'month'])],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $trend = $this->leadService->leadsTrend(
+            $request->user(),
+            $this->resolveCompanyContextId($request->input('company_id')),
+            [
+                'search' => $request->string('search')->toString(),
+                'status' => $request->string('status')->toString(),
+                'pipeline_id' => $request->input('pipeline_id'),
+                'source' => $request->string('source')->toString(),
+                'assigned_to_user_id' => $request->input('assigned_to_user_id'),
+                'created_by_user_id' => $request->input('created_by_user_id'),
+                'industry' => $request->string('industry')->toString(),
+            ],
+            $request->string('period')->toString() ?: 'week',
+            $request->string('date')->toString() ?: null,
+        );
+
+        return $this->success(
+            message: 'CRM leads trend fetched successfully.',
+            data: $trend,
+        );
+    }
+
     public function pipelines(Request $request): JsonResponse
     {
         $companyId = $this->resolveCompanyContextId($request->input('company_id'));
@@ -512,6 +591,20 @@ class LeadController extends Controller
         return $this->success(
             message: 'CRM preferences fetched successfully.',
             data: $preferences,
+        );
+    }
+
+    public function updateCrmSettings(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'company_id' => ['nullable', 'integer'],
+            'bulk_import_enabled' => ['sometimes', 'boolean'],
+        ]);
+        $data['company_id'] = $this->resolveCompanyContextId($data['company_id'] ?? null);
+
+        return $this->success(
+            message: 'CRM settings updated.',
+            data: $this->leadService->updateCrmSettings($request->user(), $data),
         );
     }
 

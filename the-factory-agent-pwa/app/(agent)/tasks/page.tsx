@@ -2,6 +2,8 @@
 
 import { ProjectChecklist, TaskOverview, useChecklistTasks } from '@/features/tasks/components/ProjectChecklist';
 import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { areFormValuesEqual, useModalDismissal } from '@/components/shared/useModalDismissal';
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -373,6 +375,13 @@ export default function TasksPage() {
     address: '',
     observerIds: [] as string[],
   });
+  const [initialEditForm, setInitialEditForm] = useState({
+    title: '',
+    description: '',
+    location: '',
+    address: '',
+    observerIds: [] as string[],
+  });
   const { user } = useAuth();
   // Agents may only change observers on tasks they created themselves.
   const canEditObservers = Boolean(taskToEdit && user?.id != null && taskToEdit.creatorId === String(user.id));
@@ -400,6 +409,28 @@ export default function TasksPage() {
   const { mutate: updateTask, isPending: isSavingTask } = useUpdateTask();
   const { mutate: deleteTask, isPending: isDeletingTask } = useDeleteTask();
   const { goToTaskDetail, goToContinueTracking } = useTaskNavigation();
+
+  const isEditDirty = Boolean(taskToEdit && !areFormValuesEqual(editForm, initialEditForm));
+  const editDismissal = useModalDismissal({
+    open: Boolean(taskToEdit),
+    mode: 'form',
+    isDirty: isEditDirty,
+    isSubmitting: isSavingTask,
+    onClose: () => setTaskToEdit(null),
+    onDiscard: () => setEditForm(initialEditForm),
+  });
+  useModalDismissal({
+    open: Boolean(taskToDecline),
+    mode: 'confirmation',
+    isSubmitting: isDeclining,
+    onClose: () => setTaskToDecline(null),
+  });
+  useModalDismissal({
+    open: Boolean(taskToDelete),
+    mode: 'confirmation',
+    isSubmitting: isDeletingTask,
+    onClose: () => setTaskToDelete(null),
+  });
 
   // KPIs Queries
   const kpiFilters = useMemo(
@@ -598,14 +629,16 @@ export default function TasksPage() {
                     }}
                     onEdit={(e) => {
                       e.stopPropagation();
-                      setTaskToEdit(task);
-                      setEditForm({
+                      const initial = {
                         title: task.title ?? '',
                         description: task.description ?? '',
                         location: task.location ?? '',
                         address: task.address ?? '',
                         observerIds: task.observers.map((observer) => observer.id),
-                      });
+                      };
+                      setTaskToEdit(task);
+                      setInitialEditForm(initial);
+                      setEditForm(initial);
                     }}
                     onDelete={(e) => {
                       e.stopPropagation();
@@ -719,10 +752,13 @@ export default function TasksPage() {
 
       <AnimatePresence>
         {taskToDecline && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-8">
-            <div className="absolute inset-0" onClick={() => setTaskToDecline(null)} />
-            <SwipeableMotionSheet
-              onClose={() => setTaskToDecline(null)}
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="decline-task-title"
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-8"
+          >
+            <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -732,7 +768,7 @@ export default function TasksPage() {
                 <AlertCircle className="text-[#FD6046]" size={28} />
               </div>
 
-              <h3 className="mb-2 text-lg font-bold text-white font-sans">Decline Task</h3>
+              <h3 id="decline-task-title" className="mb-2 text-lg font-bold text-white font-sans">Decline Task</h3>
               <p className="mb-6 text-xs leading-relaxed text-[#8F9098] font-sans">
                 Are you sure you want to decline <br />
                 <span className="font-semibold text-white font-sans">&quot;{taskToDecline.title}&quot;</span>?
@@ -759,7 +795,7 @@ export default function TasksPage() {
                   )}
                 </button>
               </div>
-            </SwipeableMotionSheet>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -784,9 +820,12 @@ export default function TasksPage() {
       <AnimatePresence>
         {taskToEdit && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-6">
-            <div className="absolute inset-0" onClick={() => setTaskToEdit(null)} />
+            <div className="absolute inset-0" onClick={editDismissal.handleBackdropClick} />
             <SwipeableMotionSheet
-              onClose={() => setTaskToEdit(null)}
+              onClose={editDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isEditDirty}
+              swipeDisabled={editDismissal.swipeDisabled}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -824,7 +863,7 @@ export default function TasksPage() {
                 )}
               </div>
               <div className="mt-5 flex gap-3">
-                <button className="flex-1 h-10 rounded-full border border-white/15 text-xs font-semibold" onClick={() => setTaskToEdit(null)}>Cancel</button>
+                <button className="flex-1 h-10 rounded-full border border-white/15 text-xs font-semibold" onClick={editDismissal.requestClose}>Cancel</button>
                 <button
                   className="flex-1 h-10 rounded-full bg-[#75ADAF] text-xs font-semibold"
                   disabled={isSavingTask}
@@ -841,7 +880,7 @@ export default function TasksPage() {
                       {
                         onSuccess: () => {
                           toast.success('Task updated');
-                          setTaskToEdit(null);
+                          editDismissal.forceClose();
                         },
                         onError: (err: unknown) => {
                           toast.error(err instanceof Error ? err.message : 'Failed to update task');
@@ -857,19 +896,23 @@ export default function TasksPage() {
           </div>
         )}
       </AnimatePresence>
+      <UnsavedChangesDialog {...editDismissal.unsavedDialogProps} />
 
       <AnimatePresence>
         {taskToDelete && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-8">
-            <div className="absolute inset-0" onClick={() => setTaskToDelete(null)} />
-            <SwipeableMotionSheet
-              onClose={() => setTaskToDelete(null)}
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-task-title"
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-8"
+          >
+            <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               className="relative z-10 w-full max-w-sm rounded-3xl border border-white/10 bg-[#0B1E26] p-6 text-center"
             >
-              <h3 className="mb-2 text-lg font-bold text-white font-sans">Delete Task</h3>
+              <h3 id="delete-task-title" className="mb-2 text-lg font-bold text-white font-sans">Delete Task</h3>
               <p className="mb-6 text-xs text-[#8F9098]">Delete &quot;{taskToDelete.title}&quot; permanently?</p>
               <div className="flex gap-3">
                 <button className="flex-1 h-11 rounded-full border border-white/15 text-white text-xs" onClick={() => setTaskToDelete(null)}>Cancel</button>
@@ -891,7 +934,7 @@ export default function TasksPage() {
                   {isDeletingTask ? 'Deleting...' : 'Delete'}
                 </button>
               </div>
-            </SwipeableMotionSheet>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>

@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { ScreenErrorBoundary } from '@/components/shared/ScreenErrorBoundary';
 import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 import {
   useAdminAttendanceRecords,
   useAdminAttendanceSettings,
@@ -89,6 +91,28 @@ function WorkforceContent() {
   const [inviteRole, setInviteRole] = useState<'agent' | 'supervisor' | 'admin'>('agent');
   const [invitePhone, setInvitePhone] = useState('');
   const [inviteSupervisorId, setInviteSupervisorId] = useState<string>('');
+
+  const isInviteDirty =
+    inviteName !== '' ||
+    inviteEmail !== '' ||
+    inviteRole !== 'agent' ||
+    invitePhone !== '' ||
+    inviteSupervisorId !== '';
+
+  const inviteDismissal = useModalDismissal({
+    open: showInviteModal,
+    mode: 'form',
+    isDirty: isInviteDirty,
+    isSubmitting: inviteMutation.isPending,
+    onClose: () => setShowInviteModal(false),
+    onDiscard: () => {
+      setInviteName('');
+      setInviteEmail('');
+      setInviteRole('agent');
+      setInvitePhone('');
+      setInviteSupervisorId('');
+    },
+  });
 
   // Owners, admins and supervisors can all supervise agents.
   const { data: supervisorsList = [] } = useSupervisorCandidates();
@@ -543,8 +567,8 @@ function WorkforceContent() {
       {/* Invite Internal User Modal */}
       {showInviteModal && (
         <div className="fixed inset-0 z-[10000] bg-black/75 backdrop-blur-sm flex items-end justify-center p-4">
-          <div className="absolute inset-0" onClick={() => setShowInviteModal(false)} />
-          <SwipeableSheet onClose={() => setShowInviteModal(false)} className="relative z-10 w-full max-w-md max-h-[85dvh] overflow-y-auto bg-[#0B3343] border border-white/15 rounded-3xl p-5">
+          <div className="absolute inset-0" onClick={inviteDismissal.handleBackdropClick} />
+          <SwipeableSheet onClose={inviteDismissal.requestClose} dismissMode="form" interceptDismiss={isInviteDirty} swipeDisabled={inviteDismissal.swipeDisabled} className="relative z-10 w-full max-w-md max-h-[85dvh] overflow-y-auto bg-[#0B3343] border border-white/15 rounded-3xl p-5">
             <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
             <form
               onSubmit={handleInviteSubmit}
@@ -554,7 +578,8 @@ function WorkforceContent() {
               <h3 className="text-base font-bold text-white">Invite Team Member</h3>
               <button
                 type="button"
-                onClick={() => setShowInviteModal(false)}
+                aria-label="Close"
+                onClick={inviteDismissal.requestClose}
                 className="text-white/60 hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -641,6 +666,7 @@ function WorkforceContent() {
           </SwipeableSheet>
         </div>
       )}
+      <UnsavedChangesDialog {...inviteDismissal.unsavedDialogProps} />
       </div>
     </div>
   );

@@ -10,6 +10,8 @@ import { taskApi } from '@/features/tasks/api';
 import { taskKeys } from '@/features/tasks/queryKeys';
 import { taskKeys as managerTaskKeys } from '@/manager/features/tasks/queryKeys';
 import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 
 type Status = 'pending' | 'in_progress' | 'paused' | 'resumed' | 'completed' | 'cancelled';
 export type ChecklistTask = {
@@ -87,6 +89,16 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
     setEditing(null);
   }
 
+  const isEditDirty = Boolean(
+    editing && (editTitle !== editing.title || editAssignee !== editing.assigneeId),
+  );
+  const editDismissal = useModalDismissal({
+    open: Boolean(editing),
+    mode: 'form',
+    isDirty: isEditDirty,
+    onClose: () => setEditing(null),
+  });
+
   return (
     <section className="space-y-2 text-white">
       <label htmlFor="create-subtask-title" className="text-[10px] text-white/50 tracking-wider font-bold uppercase font-sans block">
@@ -131,11 +143,13 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
         <div
           className="fixed inset-0 z-[10050] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setEditing(null); } }}
         >
-          <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" onClick={() => setEditing(null)} />
+          <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" onClick={editDismissal.handleBackdropClick} />
           <SwipeableSheet
-            onClose={() => setEditing(null)}
+            onClose={editDismissal.requestClose}
+            dismissMode="form"
+            interceptDismiss={isEditDirty}
+            swipeDisabled={editDismissal.swipeDisabled}
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-subtask-heading"
@@ -147,7 +161,7 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
               <button
                 type="button"
                 aria-label="Close subtask editor"
-                onClick={() => setEditing(null)}
+                onClick={editDismissal.requestClose}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
               >
                 <X size={16} />
@@ -186,7 +200,7 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={editDismissal.requestClose}
                 className="flex-1 h-11 rounded-xl border border-white/12 bg-white/5 text-sm font-semibold text-white/80 hover:bg-white/10 transition-colors cursor-pointer"
               >
                 Cancel
@@ -200,6 +214,7 @@ export function ChecklistDraftFields({ steps, onChange, defaultAssignee, agents 
               </button>
             </div>
           </SwipeableSheet>
+          <UnsavedChangesDialog {...editDismissal.unsavedDialogProps} />
         </div>,
         document.body,
       )}

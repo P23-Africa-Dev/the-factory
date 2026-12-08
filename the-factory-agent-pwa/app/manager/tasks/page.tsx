@@ -3,6 +3,8 @@
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { ChecklistDraftFields, ProjectChecklist, TaskOverview, useChecklistTasks, type ChecklistStep } from '@/features/tasks/components/ProjectChecklist';
 import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { areFormValuesEqual, useModalDismissal } from '@/components/shared/useModalDismissal';
 import React, { useState, useCallback, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { format } from 'date-fns';
@@ -233,6 +235,13 @@ function ManagerTasksContent() {
   const [editAddress, setEditAddress] = useState('');
   const [editObserverIds, setEditObserverIds] = useState<string[]>([]);
   const [editAssigneeIds, setEditAssigneeIds] = useState<string[]>([]);
+  const [initialEditSnapshot, setInitialEditSnapshot] = useState({
+    title: '',
+    desc: '',
+    address: '',
+    observerIds: [] as string[],
+    assigneeIds: [] as string[],
+  });
 
   // Reassign Task modal state
   const [reassignModalTask, setReassignModalTask] = useState<Task | null>(null);
@@ -377,12 +386,20 @@ function ManagerTasksContent() {
 
   const handleOpenEdit = useCallback((task: Task) => {
     setMenuTask(null);
+    const snapshot = {
+      title: task.title,
+      desc: task.description ?? '',
+      address: task.address === '—' ? '' : task.address,
+      observerIds: task.observers.map((observer) => observer.id),
+      assigneeIds: task.assignees.map((person) => String(person.id)),
+    };
     setEditTask(task);
-    setEditTitle(task.title);
-    setEditDesc(task.description ?? '');
-    setEditAddress(task.address === '—' ? '' : task.address);
-    setEditObserverIds(task.observers.map((observer) => observer.id));
-    setEditAssigneeIds(task.assignees.map((person) => String(person.id)));
+    setInitialEditSnapshot(snapshot);
+    setEditTitle(snapshot.title);
+    setEditDesc(snapshot.desc);
+    setEditAddress(snapshot.address);
+    setEditObserverIds(snapshot.observerIds);
+    setEditAssigneeIds(snapshot.assigneeIds);
   }, []);
 
   const handleSaveEdit = useCallback(
@@ -500,6 +517,110 @@ function ManagerTasksContent() {
     },
     [projectName, projectDesc, projectDueDate, createProjectMutation],
   );
+
+  const isCreateTaskDirty =
+    newTitle !== '' ||
+    newDesc !== '' ||
+    newAddress !== '' ||
+    newPlaceCoords !== null ||
+    newPriority !== 'medium' ||
+    newDueDate !== '' ||
+    subtasks.length > 0 ||
+    newAssigneeIds.length > 0 ||
+    newObserverIds.length > 0 ||
+    newProjectId !== '';
+
+  const createTaskDismissal = useModalDismissal({
+    open: createModalOpen,
+    mode: 'form',
+    isDirty: isCreateTaskDirty,
+    isSubmitting: createTask.isPending,
+    onClose: () => setCreateModalOpen(false),
+    onDiscard: resetCreateForm,
+  });
+
+  const isEditTaskDirty = Boolean(
+    editTask &&
+      !areFormValuesEqual(
+        {
+          title: editTitle,
+          desc: editDesc,
+          address: editAddress,
+          observerIds: editObserverIds,
+          assigneeIds: editAssigneeIds,
+        },
+        initialEditSnapshot,
+      ),
+  );
+  const editTaskDismissal = useModalDismissal({
+    open: Boolean(editTask),
+    mode: 'form',
+    isDirty: isEditTaskDirty,
+    isSubmitting: updateTask.isPending,
+    onClose: () => setEditTask(null),
+  });
+
+  const initialReassignId = reassignModalTask?.assignedAgentId
+    ? String(reassignModalTask.assignedAgentId)
+    : '';
+  const isReassignDirty = Boolean(
+    reassignModalTask && selectedReassignUserId !== initialReassignId,
+  );
+  const reassignDismissal = useModalDismissal({
+    open: Boolean(reassignModalTask),
+    mode: 'form',
+    isDirty: isReassignDirty,
+    isSubmitting: assignTaskMutation.isPending,
+    onClose: () => setReassignModalTask(null),
+    onDiscard: () => setSelectedReassignUserId(initialReassignId),
+  });
+
+  const isCreateKpiDirty =
+    kpiName !== '' ||
+    kpiCategory !== 'sales' ||
+    kpiObjective !== '' ||
+    kpiTargetValue !== '' ||
+    kpiExpectedOutcome !== '' ||
+    kpiPriority !== 'medium' ||
+    kpiAssigneeId !== '';
+  const createKpiDismissal = useModalDismissal({
+    open: createKpiOpen,
+    mode: 'form',
+    isDirty: isCreateKpiDirty,
+    isSubmitting: createKpi.isPending,
+    onClose: () => setCreateKpiOpen(false),
+    onDiscard: () => {
+      setKpiName('');
+      setKpiCategory('sales');
+      setKpiObjective('');
+      setKpiTargetValue('');
+      setKpiExpectedOutcome('');
+      setKpiPriority('medium');
+      setKpiAssigneeId('');
+    },
+  });
+
+  const isCreateProjectDirty =
+    projectName !== '' || projectDesc !== '' || projectDueDate !== '';
+  const createProjectDismissal = useModalDismissal({
+    open: createProjectOpen,
+    mode: 'form',
+    isDirty: isCreateProjectDirty,
+    isSubmitting: createProjectMutation.isPending,
+    onClose: () => setCreateProjectOpen(false),
+    onDiscard: () => {
+      setProjectName('');
+      setProjectDesc('');
+      setProjectDueDate('');
+    },
+  });
+
+  useModalDismissal({
+    open: Boolean(deleteConfirmTask),
+    mode: 'confirmation',
+    isSubmitting: deleteTask.isPending,
+    onClose: () => setDeleteConfirmTask(null),
+  });
 
   return (
     <div className="relative flex flex-col flex-1 min-h-screen bg-[#0A1D25] overflow-x-hidden pb-[120px] font-sans">
@@ -1123,9 +1244,12 @@ function ManagerTasksContent() {
       <AnimatePresence>
         {reassignModalTask && (
           <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/65 px-5">
-            <div className="absolute inset-0" onClick={() => setReassignModalTask(null)} />
+            <div className="absolute inset-0" onClick={reassignDismissal.handleBackdropClick} />
             <SwipeableMotionSheet
-              onClose={() => setReassignModalTask(null)}
+              onClose={reassignDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isReassignDirty}
+              swipeDisabled={reassignDismissal.swipeDisabled}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
@@ -1152,7 +1276,7 @@ function ManagerTasksContent() {
               <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setReassignModalTask(null)}
+                  onClick={reassignDismissal.requestClose}
                   className="flex-1 h-11 rounded-xl bg-white/10 text-white text-xs font-bold"
                 >
                   Cancel
@@ -1175,9 +1299,12 @@ function ManagerTasksContent() {
       <AnimatePresence>
         {createModalOpen && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
-            <div className="absolute inset-0" onClick={() => setCreateModalOpen(false)} />
+            <div className="absolute inset-0" onClick={createTaskDismissal.handleBackdropClick} />
             <SwipeableMotionSheet
-              onClose={() => setCreateModalOpen(false)}
+              onClose={createTaskDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isCreateTaskDirty}
+              swipeDisabled={createTaskDismissal.swipeDisabled}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1396,10 +1523,7 @@ function ManagerTasksContent() {
                 <div className="shrink-0 flex gap-3 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] border-t border-white/10 bg-[#0A1D25]">
                   <button
                     type="button"
-                    onClick={() => {
-                      setCreateModalOpen(false);
-                      resetCreateForm();
-                    }}
+                    onClick={createTaskDismissal.requestClose}
                     className="flex-1 h-12 rounded-xl bg-white/8 text-white text-sm font-semibold"
                   >
                     Cancel
@@ -1426,9 +1550,12 @@ function ManagerTasksContent() {
       <AnimatePresence>
         {createKpiOpen && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
-            <div className="absolute inset-0" onClick={() => setCreateKpiOpen(false)} />
+            <div className="absolute inset-0" onClick={createKpiDismissal.handleBackdropClick} />
             <SwipeableMotionSheet
-              onClose={() => setCreateKpiOpen(false)}
+              onClose={createKpiDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isCreateKpiDirty}
+              swipeDisabled={createKpiDismissal.swipeDisabled}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1550,7 +1677,7 @@ function ManagerTasksContent() {
                 <div className="shrink-0 flex gap-3 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] border-t border-white/10 bg-[#0A1D25]">
                   <button
                     type="button"
-                    onClick={() => setCreateKpiOpen(false)}
+                    onClick={createKpiDismissal.requestClose}
                     className="flex-1 h-11 rounded-xl bg-white/8 text-white text-xs font-bold"
                   >
                     Cancel
@@ -1575,20 +1702,13 @@ function ManagerTasksContent() {
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-5">
             <div
               className="absolute inset-0"
-              onClick={() => {
-                setCreateProjectOpen(false);
-                setProjectName('');
-                setProjectDesc('');
-                setProjectDueDate('');
-              }}
+              onClick={createProjectDismissal.handleBackdropClick}
             />
             <SwipeableMotionSheet
-              onClose={() => {
-                setCreateProjectOpen(false);
-                setProjectName('');
-                setProjectDesc('');
-                setProjectDueDate('');
-              }}
+              onClose={createProjectDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isCreateProjectDirty}
+              swipeDisabled={createProjectDismissal.swipeDisabled}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
@@ -1635,12 +1755,7 @@ function ManagerTasksContent() {
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setCreateProjectOpen(false);
-                      setProjectName('');
-                      setProjectDesc('');
-                      setProjectDueDate('');
-                    }}
+                    onClick={createProjectDismissal.requestClose}
                     className="flex-1 h-11 rounded-xl bg-white/10 text-white text-xs font-bold"
                   >
                     Cancel
@@ -1663,9 +1778,12 @@ function ManagerTasksContent() {
       <AnimatePresence>
         {editTask && (
           <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/65">
-            <div className="absolute inset-0" onClick={() => setEditTask(null)} />
+            <div className="absolute inset-0" onClick={editTaskDismissal.handleBackdropClick} />
             <SwipeableMotionSheet
-              onClose={() => setEditTask(null)}
+              onClose={editTaskDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isEditTaskDirty}
+              swipeDisabled={editTaskDismissal.swipeDisabled}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -1745,7 +1863,7 @@ function ManagerTasksContent() {
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setEditTask(null)}
+                    onClick={editTaskDismissal.requestClose}
                     className="flex-1 h-12 rounded-xl bg-white/8 text-white text-sm font-semibold"
                   >
                     Cancel
@@ -1771,10 +1889,13 @@ function ManagerTasksContent() {
       {/* ─── Delete Confirmation Modal ─── */}
       <AnimatePresence>
         {deleteConfirmTask && (
-          <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/65 px-5">
-            <div className="absolute inset-0" onClick={() => setDeleteConfirmTask(null)} />
-            <SwipeableMotionSheet
-              onClose={() => setDeleteConfirmTask(null)}
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="manager-delete-task-title"
+            className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/65 px-5"
+          >
+            <motion.div
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
@@ -1783,7 +1904,7 @@ function ManagerTasksContent() {
               <div className="w-12 h-12 rounded-full bg-[#E74C3C]/15 flex items-center justify-center mx-auto mb-3">
                 <Trash2 size={22} className="text-[#E74C3C]" />
               </div>
-              <h3 className="text-base font-bold text-white mb-1.5">Delete Task?</h3>
+              <h3 id="manager-delete-task-title" className="text-base font-bold text-white mb-1.5">Delete Task?</h3>
               <p className="text-xs text-white/60 mb-5">
                 Are you sure you want to delete &ldquo;{deleteConfirmTask.title}&rdquo;?
               </p>
@@ -1802,7 +1923,7 @@ function ManagerTasksContent() {
                   {deleteTask.isPending ? 'Deleting…' : 'Delete'}
                 </button>
               </div>
-            </SwipeableMotionSheet>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -1928,6 +2049,12 @@ function ManagerTasksContent() {
           </div>
         )}
       </AnimatePresence>
+
+      <UnsavedChangesDialog {...createTaskDismissal.unsavedDialogProps} />
+      <UnsavedChangesDialog {...editTaskDismissal.unsavedDialogProps} />
+      <UnsavedChangesDialog {...reassignDismissal.unsavedDialogProps} />
+      <UnsavedChangesDialog {...createKpiDismissal.unsavedDialogProps} />
+      <UnsavedChangesDialog {...createProjectDismissal.unsavedDialogProps} />
     </div>
   );
 }

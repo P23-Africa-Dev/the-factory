@@ -726,6 +726,10 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
                 Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
                 Route::get('/assignees', [LeadController::class, 'assignees'])->name('assignees.index');
                 Route::get('/leads/check-duplicate', [LeadController::class, 'checkDuplicate'])->name('leads.check-duplicate');
+                Route::get('/leads/duplicates', [LeadController::class, 'duplicates'])->name('leads.duplicates');
+                Route::post('/leads/merge-duplicates', [LeadController::class, 'mergeDuplicates'])
+                    ->middleware('throttle:api')
+                    ->name('leads.merge-duplicates');
                 Route::get('/leads/suggest', [LeadController::class, 'suggest'])->name('leads.suggest');
                 Route::post('/leads', [LeadController::class, 'store'])
                     ->middleware('throttle:api')
@@ -744,6 +748,7 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
                     ->name('leads.export');
                 Route::get('/leads/pipeline', [LeadController::class, 'pipeline'])->name('leads.pipeline');
                 Route::get('/leads/analytics', [LeadController::class, 'leadsAnalytics'])->name('leads.analytics');
+                Route::get('/leads/trend', [LeadController::class, 'leadsTrend'])->name('leads.trend');
                 Route::get('/leads/agent-uploads-overview', [LeadController::class, 'agentUploadsOverview'])->name('leads.agent-uploads-overview');
                 Route::get('/pipelines', [LeadController::class, 'pipelines'])->name('pipelines.index');
                 Route::post('/pipelines', [LeadController::class, 'storePipeline'])
@@ -759,6 +764,9 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
                     ->middleware('throttle:api')
                     ->name('pipelines.set-default');
                 Route::get('/preferences', [LeadController::class, 'preferences'])->name('preferences.show');
+                Route::put('/settings', [LeadController::class, 'updateCrmSettings'])
+                    ->middleware('throttle:api')
+                    ->name('settings.update');
                 Route::put('/preferences/preferred-pipeline', [LeadController::class, 'setPreferredPipeline'])
                     ->middleware('throttle:api')
                     ->name('preferences.preferred-pipeline');
@@ -1015,6 +1023,10 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
             Route::prefix('crm')->name('crm.')->group(function (): void {
                 Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
                 Route::get('/leads/check-duplicate', [LeadController::class, 'checkDuplicate'])->name('leads.check-duplicate');
+                Route::get('/leads/duplicates', [LeadController::class, 'duplicates'])->name('leads.duplicates');
+                Route::post('/leads/merge-duplicates', [LeadController::class, 'mergeDuplicates'])
+                    ->middleware('throttle:api')
+                    ->name('leads.merge-duplicates');
                 Route::get('/leads/suggest', [LeadController::class, 'suggest'])->name('leads.suggest');
                 Route::post('/leads', [LeadController::class, 'store'])
                     ->middleware('throttle:api')
@@ -1033,9 +1045,13 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
                     ->name('leads.export');
                 Route::get('/leads/pipeline', [LeadController::class, 'pipeline'])->name('leads.pipeline');
                 Route::get('/leads/analytics', [LeadController::class, 'leadsAnalytics'])->name('leads.analytics');
+                Route::get('/leads/trend', [LeadController::class, 'leadsTrend'])->name('leads.trend');
                 Route::get('/leads/agent-uploads-overview', [LeadController::class, 'agentUploadsOverview'])->name('leads.agent-uploads-overview');
                 Route::get('/pipelines', [LeadController::class, 'pipelines'])->name('pipelines.index');
                 Route::get('/preferences', [LeadController::class, 'preferences'])->name('preferences.show');
+                Route::put('/settings', [LeadController::class, 'updateCrmSettings'])
+                    ->middleware('throttle:api')
+                    ->name('settings.update');
                 Route::put('/preferences/preferred-pipeline', [LeadController::class, 'setPreferredPipeline'])
                     ->middleware('throttle:api')
                     ->name('preferences.preferred-pipeline');
@@ -1502,6 +1518,10 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
         Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
         Route::get('/assignees', [LeadController::class, 'assignees'])->name('assignees.index');
         Route::get('/leads/check-duplicate', [LeadController::class, 'checkDuplicate'])->name('leads.check-duplicate');
+        Route::get('/leads/duplicates', [LeadController::class, 'duplicates'])->name('leads.duplicates');
+        Route::post('/leads/merge-duplicates', [LeadController::class, 'mergeDuplicates'])
+            ->middleware('throttle:api')
+            ->name('leads.merge-duplicates');
         Route::get('/leads/suggest', [LeadController::class, 'suggest'])->name('leads.suggest');
         Route::post('/leads', [LeadController::class, 'store'])
             ->middleware('throttle:api')
@@ -1520,6 +1540,7 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
             ->name('leads.export');
         Route::get('/leads/pipeline', [LeadController::class, 'pipeline'])->name('leads.pipeline');
         Route::get('/leads/analytics', [LeadController::class, 'leadsAnalytics'])->name('leads.analytics');
+        Route::get('/leads/trend', [LeadController::class, 'leadsTrend'])->name('leads.trend');
         Route::get('/leads/agent-uploads-overview', [LeadController::class, 'agentUploadsOverview'])->name('leads.agent-uploads-overview');
         Route::get('/pipelines', [LeadController::class, 'pipelines'])->name('pipelines.index');
         Route::post('/pipelines', [LeadController::class, 'storePipeline'])
@@ -1535,6 +1556,9 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
             ->middleware(['access.role:management', 'throttle:api'])
             ->name('pipelines.set-default');
         Route::get('/preferences', [LeadController::class, 'preferences'])->name('preferences.show');
+        Route::put('/settings', [LeadController::class, 'updateCrmSettings'])
+            ->middleware('throttle:api')
+            ->name('settings.update');
         Route::put('/preferences/preferred-pipeline', [LeadController::class, 'setPreferredPipeline'])
             ->middleware('throttle:api')
             ->name('preferences.preferred-pipeline');

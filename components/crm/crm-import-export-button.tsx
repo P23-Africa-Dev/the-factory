@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Download, Import } from "lucide-react";
+import { ChevronDown, Download, Import, Lock } from "lucide-react";
 import { ImportLeadsWizard } from "@/components/crm/import-leads-wizard";
+import { useCrmPreferences } from "@/hooks/use-crm";
 import { ExportLeadsDialog, type ExportLeadsFilters } from "@/components/crm/export-leads-dialog";
 import type { ApiRoleBasePath, CrmLabel, CrmPipeline } from "@/lib/api/crm";
 
@@ -34,6 +35,9 @@ export function CrmImportExportButton({
     const [menuOpen, setMenuOpen] = useState(false);
     const [showImport, setShowImport] = useState(false);
     const [showExport, setShowExport] = useState(false);
+    // Owners/admins can switch bulk import off for the whole organisation.
+    const { data: preferences } = useCrmPreferences(companyId ?? undefined, apiBasePath);
+    const importEnabled = preferences?.bulk_import_enabled !== false;
     const containerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -61,16 +65,27 @@ export function CrmImportExportButton({
 
                 {menuOpen && (
                     <div className="absolute z-50 top-full mt-1 right-0 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 min-w-40">
-                        <button
-                            onClick={() => {
-                                setMenuOpen(false);
-                                setShowImport(true);
-                            }}
-                            className="w-full flex items-center gap-2 px-3 py-2 text-left text-[12px] font-medium text-gray-600 hover:bg-gray-50"
-                        >
-                            <Import size={13} />
-                            Import leads
-                        </button>
+                        {importEnabled ? (
+                            <button
+                                onClick={() => {
+                                    setMenuOpen(false);
+                                    setShowImport(true);
+                                }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-left text-[12px] font-medium text-gray-600 hover:bg-gray-50"
+                            >
+                                <Import size={13} />
+                                Import leads
+                            </button>
+                        ) : (
+                            <div
+                                role="note"
+                                className="flex items-start gap-2 px-3 py-2 text-[11px] text-gray-400"
+                                title="An owner or admin can turn it back on in Settings, CRM."
+                            >
+                                <Lock size={12} className="mt-0.5 shrink-0" aria-hidden />
+                                Import is turned off by your organisation
+                            </div>
+                        )}
                         <button
                             onClick={() => {
                                 setMenuOpen(false);
@@ -85,7 +100,7 @@ export function CrmImportExportButton({
                 )}
             </div>
 
-            {showImport && companyId && (
+            {showImport && importEnabled && companyId && (
                 <ImportLeadsWizard
                     companyId={companyId}
                     apiBasePath={apiBasePath}

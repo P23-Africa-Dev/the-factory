@@ -39,6 +39,7 @@ interface MeetingFormProps {
   submitLabel: string;
   serverErrors?: Record<string, string[]>;
   autoAddCreator?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function MeetingForm({
@@ -48,6 +49,7 @@ export function MeetingForm({
   submitLabel,
   serverErrors,
   autoAddCreator = true,
+  onDirtyChange,
 }: MeetingFormProps): React.ReactElement {
   const deviceTz = typeof window !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC';
   const defaultTz = TIMEZONES.includes(deviceTz) ? deviceTz : deviceTz;
@@ -84,7 +86,7 @@ export function MeetingForm({
   const { data: calendarStatus } = useCalendarStatus();
   const { user } = useAuth();
 
-  const { control, handleSubmit, formState: { errors }, setError } = useForm<FormFields>({
+  const { control, handleSubmit, formState: { errors, isDirty: isRhfDirty }, setError } = useForm<FormFields>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: initialValues?.title ?? '',
@@ -93,6 +95,28 @@ export function MeetingForm({
       timezone: initialValues?.timezone ?? defaultTz,
     },
   });
+
+  const initialStartRef = React.useRef(startDate.getTime());
+  const initialEndRef = React.useRef(endDate.getTime());
+
+  useEffect(() => {
+    if (!onDirtyChange) return;
+    const extraDirty =
+      startDate.getTime() !== initialStartRef.current ||
+      endDate.getTime() !== initialEndRef.current ||
+      externalAttendees.length !== (initialValues?.externalAttendees?.length ?? 0) ||
+      reminders.length !== (initialValues?.reminders?.length ?? 0);
+    onDirtyChange(isRhfDirty || extraDirty);
+  }, [
+    onDirtyChange,
+    isRhfDirty,
+    startDate,
+    endDate,
+    externalAttendees.length,
+    reminders.length,
+    initialValues?.externalAttendees?.length,
+    initialValues?.reminders?.length,
+  ]);
 
   // Map server-side field errors into react-hook-form
   useEffect(() => {

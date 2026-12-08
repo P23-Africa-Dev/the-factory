@@ -8,6 +8,8 @@ import { useCreateLeadField } from '../queries';
 import { isUniversalLeadField } from '../customFields';
 import type { LeadCustomFields, LeadFieldDefinition } from '../types';
 import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Text' },
@@ -167,11 +169,28 @@ export function PwaAddLeadFieldSheet({
   const [type, setType] = useState<(typeof FIELD_TYPES)[number]['value']>('text');
   const [optionsText, setOptionsText] = useState('');
   const [makeUniversal, setMakeUniversal] = useState(false);
+  const resetForm = () => {
+    setLabel('');
+    setType('text');
+    setOptionsText('');
+    setMakeUniversal(false);
+  };
   const createField = useCreateLeadField({
     onSuccess: (field) => {
+      resetForm();
       onCreated?.(field);
       onClose();
     },
+  });
+
+  const isDirty = label !== '' || type !== 'text' || optionsText !== '' || makeUniversal !== false;
+  const dismissal = useModalDismissal({
+    open: visible,
+    mode: 'form',
+    isDirty,
+    isSubmitting: createField.isPending,
+    onClose,
+    onDiscard: resetForm,
   });
 
   if (!visible) return null;
@@ -203,8 +222,8 @@ export function PwaAddLeadFieldSheet({
 
   return (
     <div className="fixed inset-0 z-[11000] flex items-end justify-center bg-black/50">
-      <button type="button" className="absolute inset-0" aria-label="Close add field" onClick={onClose} />
-      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md rounded-t-3xl border-t border-white/10 bg-[#0A1D25] px-6 pb-8 pt-4">
+      <button type="button" className="absolute inset-0" aria-label="Close add field" onClick={dismissal.handleBackdropClick} />
+      <SwipeableSheet onClose={dismissal.requestClose} dismissMode="form" interceptDismiss={isDirty} swipeDisabled={dismissal.swipeDisabled} className="relative z-10 w-full max-w-md rounded-t-3xl border-t border-white/10 bg-[#0A1D25] px-6 pb-8 pt-4">
         <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
         <h3 className="mb-2 text-lg font-bold text-white">Add lead field</h3>
         <p className="mb-4 text-[11px] text-white/50">
@@ -260,6 +279,7 @@ export function PwaAddLeadFieldSheet({
           </button>
         </div>
       </SwipeableSheet>
+      <UnsavedChangesDialog {...dismissal.unsavedDialogProps} />
     </div>
   );
 }

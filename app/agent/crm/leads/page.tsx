@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuthStore } from "@/store/auth";
 import { getActiveCompanyContext } from "@/lib/company-context";
-import { useBulkDeleteLeads, useCrmAssignees, useCrmLabels, useCrmPipelines, useCrmPreferences, useDeleteLead, useLeadFields, useLeads, useUpdateLead } from "@/hooks/use-crm";
+import { useBulkDeleteLeads, useCrmAssignees, useCrmLabels, useCrmPipelines, useCrmPreferences, useDeleteLead, useDuplicateLeadGroups, useLeadFields, useLeads, useUpdateLead } from "@/hooks/use-crm";
 import { resolveCrmPipelineId } from "@/lib/crm/resolve-pipeline";
 import { AddLeadModal } from "@/components/crm/add-lead-modal";
 import { CrmImportExportButton } from "@/components/crm/crm-import-export-button";
@@ -29,6 +29,7 @@ import { MapLeadsToolbarButton } from "@/components/crm/map-leads-toolbar-button
 import { PipelineSwitcher } from "@/components/crm/pipeline-switcher";
 import { CrmLabelSlider } from "@/components/crm/crm-label-slider";
 import { LeadPagination } from "@/components/crm/lead-pagination";
+import { DuplicateGroupsView } from "@/components/crm/duplicate-groups-view";
 import { PipelineManagerModal } from "@/components/crm/crm-toolbar-modals";
 import type { ApiLeadStatus, LeadCustomFields } from "@/lib/api/crm";
 import { formatLeadBudgetDisplay, resolveLeadBudgetAmount } from "@/lib/api/crm";
@@ -140,6 +141,8 @@ export default function AllLeadsPage() {
   const user = useAuthStore((s) => s.user);
   const { apiCompanyId: companyId } = getActiveCompanyContext(user);
   const { filters, setFilter, setFilters, query: filterQuery } = useCrmFilters();
+  // ?duplicates=1: show duplicate groups (same email or phone) instead of the table.
+  const duplicatesOnly = filters.duplicates === "1";
   const leadSort = crmSortFromFilters(filters);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState(() => filters.q ?? "");
@@ -190,6 +193,12 @@ export default function AllLeadsPage() {
   const setSelectedPipelineId = (pipelineId: number | null) =>
     setFilter("pipeline", pipelineId == null ? "all" : pipelineId === defaultPipelineId ? null : pipelineId);
   const pipelineFiltered = selectedPipelineId !== defaultPipelineId;
+  // Same query as the view's first page, so the chip count costs no extra request.
+  const { data: duplicateSummary } = useDuplicateLeadGroups(
+    { company_id: companyId ?? undefined, pipeline_id: selectedPipelineId ?? undefined, page: 1, per_page: 10 },
+    "/agent",
+    duplicatesOnly,
+  );
   const selectedLabel: string =
     filters.stage && (labels.length === 0 || labels.some((label) => label.slug === filters.stage))
       ? filters.stage
@@ -427,7 +436,7 @@ export default function AllLeadsPage() {
               onPipelineChange={setSelectedPipelineId}
             />
             <span className="hidden sm:inline-block h-5 w-px bg-white/15 mx-1" aria-hidden="true" />
-            <button
+            {/* <button
               onClick={() => setShowFilter(true)}
               aria-pressed={selectedLabel !== "all"}
               title="Filter by stage"
@@ -435,7 +444,7 @@ export default function AllLeadsPage() {
             >
               <Tag size={13} />
               {selectedStageName ? `Stage: ${selectedStageName}` : "Stage"}
-            </button>
+            </button> */}
             <LeadSortSelect
               value={leadSort}
               onChange={(next) => setFilter("sort", next === "newest" ? null : next)}
@@ -477,12 +486,26 @@ export default function AllLeadsPage() {
             onDateRangeChange={(range) => setFilters({ from: range.from || "", to: range.to || "" })}
             industry={industryFilter}
             onIndustryChange={(value) => setFilter("industry", value || null)}
+            duplicatesOnly={duplicatesOnly}
+            onDuplicatesChange={(on) => setFilter("duplicates", on ? "1" : null)}
+            duplicateGroupCount={duplicateSummary?.total_groups ?? null}
             onClear={() => setFilters((current) => ({ q: current.q, source: current.source }))}
           />
         )}
 
         {/* Table card */}
         <div className="se-surface se-list-surface bg-white rounded-[24px] shadow-[0px_4px_4px_0px_#0000004D,0px_8px_12px_6px_#00000026] overflow-hidden flex flex-col h-[calc(100vh-200px)] min-h-96">
+          {duplicatesOnly && companyId ? (
+            <div className="flex-1 min-h-0 overflow-y-auto pt-5">
+              <DuplicateGroupsView
+                companyId={companyId}
+                apiBasePath="/agent"
+                leadBasePath="/agent/crm/leads"
+                pipelineId={selectedPipelineId}
+              />
+            </div>
+          ) : (
+          <>
           {/* Select all + pipeline slider + view toggle */}
           <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-3 px-6 pt-5 pb-4 shrink-0">
             <label className="flex items-center gap-2.5 cursor-pointer select-none group shrink-0">
@@ -811,6 +834,8 @@ export default function AllLeadsPage() {
               disabled={isFetching}
             />
           </div>
+          </>
+          )}
         </div>
       </div>
 
