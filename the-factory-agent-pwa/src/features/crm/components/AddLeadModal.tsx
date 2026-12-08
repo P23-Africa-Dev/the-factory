@@ -15,6 +15,8 @@ import {
 } from '@/features/crm/customFields';
 import { PwaAddLeadFieldSheet, PwaCustomFields } from './PwaCustomFields';
 import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 import type { LeadCustomFields } from '@/features/crm';
 import { PwaProfileUrlInputs, isValidUrl, normalizeWebsite, parseProfileUrls } from './PwaProfileUrlInputs';
 import PhoneNumberInput from '@/components/ui/PhoneNumberInput';
@@ -186,10 +188,39 @@ export function AddLeadModal({ visible, onClose, onSuccess }: AddLeadModalProps)
     });
   };
 
+  const isDirty =
+    contacts.length > 1 ||
+    contacts.some(
+      (c) =>
+        (c.name ?? '') !== '' ||
+        (c.email ?? '') !== '' ||
+        (c.phone ?? '') !== '' ||
+        (c.location ?? '') !== '' ||
+        (c.position ?? '') !== '' ||
+        (c.profile_urls ?? []).some((u) => u.trim() !== ''),
+    ) ||
+    form.companyName !== INITIAL_FORM.companyName ||
+    form.website !== INITIAL_FORM.website ||
+    form.source !== INITIAL_FORM.source ||
+    form.status !== INITIAL_FORM.status ||
+    Object.values(customFields).some((v) =>
+      Array.isArray(v) ? v.length > 0 : typeof v === 'boolean' ? v : String(v ?? '').trim() !== '',
+    );
+
+  const dismissal = useModalDismissal({
+    open: visible,
+    mode: 'form',
+    isDirty,
+    isSubmitting: isPending,
+    onClose: () => {
+      handleReset();
+      onClose();
+    },
+    onDiscard: handleReset,
+  });
+
   const handleClose = () => {
-    if (isPending) return;
-    handleReset();
-    onClose();
+    dismissal.requestClose();
   };
 
   const updateActiveContact = <K extends keyof LeadContact>(key: K, value: LeadContact[K]) => {
@@ -226,11 +257,14 @@ export function AddLeadModal({ visible, onClose, onSuccess }: AddLeadModalProps)
       {visible && (
         <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/50 font-sans">
           {/* Backdrop Click */}
-          <div className="absolute inset-0 z-0" onClick={handleClose} />
+          <div className="absolute inset-0 z-0" onClick={dismissal.handleBackdropClick} />
 
           {/* Bottom Sheet Modal */}
           <SwipeableMotionSheet
-            onClose={handleClose}
+            onClose={dismissal.requestClose}
+            dismissMode="form"
+            interceptDismiss={isDirty}
+            swipeDisabled={dismissal.swipeDisabled}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -526,6 +560,7 @@ export function AddLeadModal({ visible, onClose, onSuccess }: AddLeadModalProps)
               }));
             }}
           />
+          <UnsavedChangesDialog {...dismissal.unsavedDialogProps} />
         </div>
       )}
     </AnimatePresence>
