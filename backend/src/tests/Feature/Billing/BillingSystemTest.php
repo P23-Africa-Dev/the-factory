@@ -453,6 +453,7 @@ class BillingSystemTest extends TestCase
         ['supervisor' => $supervisor, 'agent' => $agent] = $this->lockedWorkspaceWithTeam();
 
         foreach ([$supervisor, $agent] as $worker) {
+            $this->app['auth']->forgetGuards();
             $response = $this->withToken($this->ownerToken($worker))
                 ->getJson('/api/v1/dashboard/overview');
 
@@ -470,11 +471,45 @@ class BillingSystemTest extends TestCase
         }
     }
 
+    public function test_company_created_users_are_blocked_too(): void
+    {
+        // Agents, supervisors and admins created inside a company carry an
+        // internal_role. They use the agent app (PWA / APK) and must be
+        // blocked like everyone else, not skip the billing check.
+        ['company' => $company, 'owner' => $owner] = $this->lockedWorkspaceWithTeam();
+
+        $created = [];
+        foreach (['agent', 'supervisor', 'admin'] as $role) {
+            $created[$role] = User::factory()->create([
+                'internal_role' => $role,
+                'onboarding_completed_at' => now(),
+            ]);
+            $company->users()->attach($created[$role]->id, ['role' => $role, 'joined_at' => now()]);
+        }
+
+        foreach (['agent', 'supervisor'] as $role) {
+            foreach (['/api/v1/dashboard/overview', '/api/v1/tracking/socket-authorization'] as $uri) {
+                $this->app['auth']->forgetGuards();
+                $this->withToken($this->ownerToken($created[$role]))
+                    ->getJson($uri)
+                    ->assertStatus(402)
+                    ->assertJsonPath('code', 'workspace_paused');
+            }
+        }
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->ownerToken($created['admin']))
+            ->getJson('/api/v1/dashboard/overview')
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'subscription_suspended');
+    }
+
     public function test_owner_and_admin_get_the_billing_lock(): void
     {
         ['owner' => $owner, 'admin' => $admin] = $this->lockedWorkspaceWithTeam();
 
         foreach ([$owner, $admin] as $manager) {
+            $this->app['auth']->forgetGuards();
             $this->withToken($this->ownerToken($manager))
                 ->getJson('/api/v1/dashboard/overview')
                 ->assertStatus(402)
