@@ -209,9 +209,15 @@ class Company extends Model
         return $endsAt->greaterThan(now()->addDays($shortWindowDays));
     }
 
+    /**
+     * Owners and admins can always pick a plan and interval (upgrade,
+     * downgrade, monthly or annual), however the workspace was paid for. An
+     * assigned plan (offline payment, payment link, enterprise setup) is the
+     * default that is preselected, not a lock.
+     */
     public function canChoosePlan(): bool
     {
-        return $this->assigned_plan_key === null || $this->assigned_plan_key === '';
+        return true;
     }
 
     public function lockedPlanKey(): ?string
