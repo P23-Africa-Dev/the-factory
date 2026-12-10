@@ -72,10 +72,10 @@ export function WorkspaceLockOverlay(): React.ReactElement | null {
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="workspace-lock-title"
-      className="fixed inset-0 z-[10001] flex items-start justify-center overflow-y-auto bg-[#051014]/95 backdrop-blur-md px-5 py-10"
+      className="fixed inset-0 z-[10001] flex items-start justify-center overflow-y-auto bg-[#051014]/95 backdrop-blur-md px-4 py-5"
     >
-      <div className="my-auto w-full max-w-sm rounded-[28px] border border-white/10 bg-[#0B2330] p-6 text-left shadow-2xl">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white/80">
+      <div className="my-auto w-full max-w-sm rounded-[28px] border border-white/10 bg-[#0B2330] p-5 text-left shadow-2xl">
+        <div className={`flex items-center justify-center rounded-full bg-white/10 text-white/80 ${lock.canRenew ? 'mb-3 h-10 w-10' : 'mb-4 h-12 w-12'}`}>
           {lock.canRenew ? <Lock size={22} /> : <PauseCircle size={22} />}
         </div>
 
@@ -85,10 +85,10 @@ export function WorkspaceLockOverlay(): React.ReactElement | null {
               Your workspace is locked
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-white/65">
-              {`The plan for ${companyName} wasn’t renewed during the grace period. Your whole team, including agents, can’t use Factory 23 until it’s renewed. All your data is safe and comes back the moment you renew.`}
+              {`The plan for ${companyName} wasn’t renewed during the grace period. Renew to restore access for your whole team. Your data is safe.`}
             </p>
             {/* Same renewal as the web: current plan first, other options on request. */}
-            <div className="mt-5">
+            <div className="mt-4">
               <RenewPlanPanel showTimeline={false} />
             </div>
           </>

@@ -104,8 +104,7 @@ function SubscribePageInner() {
   const lockedMessage =
     `${companyName ?? "Your workspace"}’s plan ${lockedPlanEnded ? `ended on ${lockedPlanEnded}` : "ended"} ` +
     `and wasn’t renewed during the ${data?.billing_status.grace_period_days ?? 7} day grace period. ` +
-    "Your whole team, including agents, can’t use Factory 23 until it’s renewed. " +
-    "All your data is safe and comes back the moment you renew.";
+    "Renew to restore access for your whole team. Your data is safe.";
   const canManageBilling = data?.billing_status.can_manage_billing ?? true;
   const viewerRole = data?.billing_status.viewer_role ?? null;
 
@@ -188,7 +187,11 @@ function SubscribePageInner() {
         </div>
       </header>
 
-      <main className="flex-1 w-full px-6 sm:px-12 lg:px-24 py-16 lg:py-20 relative overflow-hidden">
+      <main
+        className={`flex-1 w-full px-6 sm:px-12 lg:px-24 relative overflow-hidden ${
+          focusCurrentPlan ? "pt-8 pb-10" : "py-16 lg:py-20"
+        }`}
+      >
         {/* Decorative background */}
         <div className="absolute inset-y-0 right-0 w-1/4 opacity-10 pointer-events-none hidden lg:block z-0">
           <svg className="w-full h-full text-[#9BDD7C] stroke-current fill-none" viewBox="0 0 300 800" strokeWidth="2">
@@ -201,20 +204,30 @@ function SubscribePageInner() {
 
         <div className="max-w-5xl mx-auto flex flex-col items-center relative z-10">
           {/* Hero */}
-          <div className="text-center mb-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/40 mb-3">
-              {isExpired ? "Renew subscription" : "Subscription"}
-            </p>
-            <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold text-white tracking-tight">
+          {/* The renewal view is kept compact so the plan, Renew and the help
+              button all fit on screen without scrolling. */}
+          <div className={`text-center ${focusCurrentPlan ? "mb-6" : "mb-10"}`}>
+            {!focusCurrentPlan && (
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/40 mb-3">
+                {isExpired ? "Renew subscription" : "Subscription"}
+              </p>
+            )}
+            <h1
+              className={`font-extrabold text-white tracking-tight ${
+                focusCurrentPlan ? "text-2xl sm:text-[32px]" : "text-3xl sm:text-4xl lg:text-[40px]"
+              }`}
+            >
               {isWorkspaceLocked
                 ? "Your workspace is locked"
                 : isExpired && companyName
                   ? `Renew access for ${companyName}`
                   : "Simple, transparent pricing"}
             </h1>
-            <p className="text-sm sm:text-base text-gray-300 mt-4 max-w-2xl mx-auto">
+            <p className={`text-sm sm:text-base text-gray-300 max-w-2xl mx-auto ${focusCurrentPlan ? "mt-2" : "mt-4"}`}>
               {isWorkspaceLocked ? (
                 lockedMessage
+              ) : focusCurrentPlan ? (
+                "Renew your plan to keep your whole team working. Your data is safe."
               ) : (
                 <>
                   Every plan includes the full Factory 23 platform plus monthly map credits for
@@ -225,11 +238,11 @@ function SubscribePageInner() {
           </div>
 
           {focusCurrentPlan && currentPlan && (
-            <div className="w-full max-w-[560px] bg-white rounded-[28px] p-6 sm:p-8 shadow-2xl text-[#0B252C]">
+            <div className="w-full max-w-[560px] bg-white rounded-[28px] p-5 sm:p-6 shadow-2xl text-[#0B252C]">
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#4A5F64]">
                 Your current plan
               </p>
-              <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+              <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-2xl font-extrabold">{currentPlan.label}</p>
                   <p className="text-[13px] text-[#4A5F64] mt-1">
@@ -246,7 +259,7 @@ function SubscribePageInner() {
                 </p>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F7F6] px-4 py-3 text-[13px]">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F7F6] px-4 py-2.5 text-[13px]">
                 <span>
                   Billed <span className="font-semibold">{interval === "monthly" ? "monthly" : "annually"}</span>
                   {currentInterval && interval !== currentInterval && (
@@ -271,7 +284,7 @@ function SubscribePageInner() {
                 type="button"
                 onClick={() => checkoutMutation.mutate(currentPlan)}
                 disabled={isAnyPending || !isPlanAvailable(currentPlan, interval)}
-                className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#9BDD7C] px-6 py-3.5 text-[15px] font-semibold text-[#0B252C] hover:bg-[#8ad06a] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#9BDD7C] px-6 py-3 text-[15px] font-semibold text-[#0B252C] hover:bg-[#8ad06a] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isAnyPending ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                 {isAnyPending
@@ -281,7 +294,7 @@ function SubscribePageInner() {
                     : `Renew ${currentPlan.label}`}
               </button>
 
-              <div className="mt-4 text-center text-[13px] text-[#4A5F64]">
+              <div className="mt-3 text-center text-[13px] text-[#4A5F64]">
                 Need more seats or a smaller team plan?{" "}
                 <button
                   type="button"
@@ -588,12 +601,15 @@ function SubscribePageInner() {
 
           {/* Manual payments and Stripe problems: hand the renewal to the Factory23 team. */}
           {isExpired && canManageBilling && data && (
-            <div className="mt-8 flex justify-center">
+            <div className={`flex flex-col items-center gap-2 ${focusCurrentPlan ? "mt-4" : "mt-8"}`}>
+              {!data.billing_status.payment_support_request && (
+                <p className="text-[13px] text-white/70">Paying another way, or card not working?</p>
+              )}
               <PaymentSupportButton existing={data.billing_status.payment_support_request} tone="dark" />
             </div>
           )}
 
-          <p className="text-center text-xs text-white/40 pt-10">
+          <p className={`text-center text-xs text-white/40 ${focusCurrentPlan ? "pt-6" : "pt-10"}`}>
             Payments are processed securely via Stripe. You can manage or cancel your subscription at any time.
           </p>
         </div>
