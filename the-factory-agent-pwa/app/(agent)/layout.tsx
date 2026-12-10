@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth';
 import { usePushSubscription } from '@/features/notifications/hooks/usePushSubscription';
 import { useDeviceNotificationBridge } from '@/features/notifications/hooks/useDeviceNotificationBridge';
-import { ActiveTrackingProvider } from '@/features/tracking/ActiveTrackingProvider';
+import { ActiveTrackingProvider, useActiveTracking } from '@/features/tracking/ActiveTrackingProvider';
+import { workspaceLockEvents } from '@/lib/auth/workspaceLockEvents';
 import { ApkUpdateBanner } from '@/components/shared/ApkUpdateBanner';
 import { FieldTripProvider, FieldTripStatusPill } from '@/features/field-trip';
 import { FieldTripStopPrompt } from '@/features/field-trip/report/FieldTripStopPrompt';
@@ -21,6 +22,24 @@ import {
 } from '@/components/shared/BottomNavVisibility';
 import { OfflineSyncBanner } from '@/components/shared/OfflineSyncBanner';
 import { ModeGate } from '@/session/ModeGate';
+
+/**
+ * When the workspace locks, stop live task tracking cleanly instead of
+ * letting it keep failing in the background.
+ */
+function StopTrackingWhenWorkspaceLocks(): null {
+  const { stopTracking, isTracking } = useActiveTracking();
+
+  useEffect(() => {
+    const stopIfLocked = () => {
+      if (workspaceLockEvents.state && isTracking) void stopTracking({ reason: 'silent' });
+    };
+    stopIfLocked();
+    return workspaceLockEvents.on(stopIfLocked);
+  }, [stopTracking, isTracking]);
+
+  return null;
+}
 
 function AgentShellContent({
   children,
@@ -135,6 +154,7 @@ export default function AgentLayout({
   return (
     <ModeGate mode="agent">
       <ActiveTrackingProvider>
+        <StopTrackingWhenWorkspaceLocks />
         {/* Field tracking is driven by "Start Field Trip", not by clock-in. */}
         <FieldTripProvider>
           <FieldTripStatusPill homePath="/" />

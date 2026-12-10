@@ -27,18 +27,22 @@ class SubscriptionGraceStartedNotification extends Notification
 
     public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
     {
-        $graceEnd = $this->graceEndsAt->format('F j, Y');
+        // The grace window ends at the start of the lock day, so the last day
+        // the team still has access is the day before it.
+        $lastDay = $this->graceEndsAt->copy()->subSecond()->format('l, F j, Y');
+        $lockDay = $this->graceEndsAt->format('l, F j, Y');
 
         return $this->factory23Mail()
-            ->subject("Grace period started, {$this->companyName}")
+            ->subject("Your {$this->companyName} subscription is overdue")
             ->greeting("Hello {$notifiable->name},")
-            ->line("Your Factory23 subscription for {$this->companyName} has entered a grace period.")
+            ->line("The Factory23 plan for {$this->companyName} has ended. Your team still has full access during a short grace period.")
             ->line(new HtmlString(
                 '<p style="margin:16px 0;padding:12px 16px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;color:#92400E;font-size:14px;">'
-                . "Grace period ends on <strong>{$graceEnd}</strong>. Renew before this date to avoid suspension."
+                . "Renew by <strong>{$lastDay}</strong> to keep using Factory23. If it isn't renewed, your workspace will be locked on <strong>{$lockDay}</strong> for everyone on your team, including agents, until you renew."
                 . '</p>'
             ))
-            ->line('Your account remains accessible for now, but please renew to avoid suspension.')
+            ->line('Your data stays safe, and access comes back as soon as you renew.')
+            ->action('Renew now', $this->factory23FrontendUrl('subscribe?reason=expired'))
             ->salutation($this->factory23Salutation());
     }
 }

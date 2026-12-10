@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\SubscriptionReminderLog;
 use App\Notifications\SubscriptionExpiryReminderNotification;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 
 class SubscriptionLifecycleService
 {
@@ -59,17 +60,18 @@ class SubscriptionLifecycleService
                         return;
                     }
 
-                    $owner = $company->owner();
+                    $managers = $company->billingManagers();
 
-                    if (! $owner) {
+                    if ($managers->isEmpty()) {
                         return;
                     }
 
                     try {
-                        $owner->notify(new SubscriptionExpiryReminderNotification(
+                        Notification::send($managers, new SubscriptionExpiryReminderNotification(
                             companyName: $company->name,
                             daysRemaining: (int) $days,
                             periodEnd: $company->subscription_current_period_end,
+                            autoRenews: $this->subscriptionService->hasActiveCashierSubscription($company),
                         ));
 
                         $this->logReminder($company, 'expiry', (int) $days);
@@ -101,7 +103,10 @@ class SubscriptionLifecycleService
                     return;
                 }
 
-                $daysRemaining = (int) now()->diffInDays($company->subscription_grace_ends_at, false);
+                // Days left including today, up to the last day before the lock
+                // (the grace end is the start of the lock day). 1 = last day.
+                $lastDay = $company->subscription_grace_ends_at->copy()->subSecond()->startOfDay();
+                $daysRemaining = (int) now()->startOfDay()->diffInDays($lastDay, false) + 1;
 
                 if ($daysRemaining < 0 || ! in_array($daysRemaining, $daysList, true)) {
                     return;
@@ -111,14 +116,14 @@ class SubscriptionLifecycleService
                     return;
                 }
 
-                $owner = $company->owner();
+                $managers = $company->billingManagers();
 
-                if (! $owner) {
+                if ($managers->isEmpty()) {
                     return;
                 }
 
                 try {
-                    $owner->notify(new SubscriptionExpiryReminderNotification(
+                    Notification::send($managers, new SubscriptionExpiryReminderNotification(
                         companyName: $company->name,
                         daysRemaining: $daysRemaining,
                         periodEnd: $company->subscription_grace_ends_at,

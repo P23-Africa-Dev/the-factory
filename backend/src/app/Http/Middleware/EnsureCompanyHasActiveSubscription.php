@@ -70,6 +70,12 @@ class EnsureCompanyHasActiveSubscription
 
         $status = $company->subscriptionStatusEnum();
 
+        // Supervisors, members and agents are not told about billing. They get
+        // a neutral notice and the names of the people who can restore access.
+        if (! $company->isBillingManager($user)) {
+            return self::workspacePausedResponse($company->name, $company->workspaceContacts());
+        }
+
         $code = match ($status) {
             SubscriptionStatus::SUSPENDED => 'subscription_suspended',
             SubscriptionStatus::GRACE => 'subscription_grace_expired',
@@ -129,6 +135,23 @@ class EnsureCompanyHasActiveSubscription
         $companyId = $request->header('X-Company-Id') ?? $request->input('company_id');
 
         return $companyId !== null ? (int) $companyId : null;
+    }
+
+    /**
+     * @param  list<array{name: string, role: string}>  $contacts
+     */
+    public static function workspacePausedResponse(string $companyName, array $contacts): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => "Access to {$companyName} has been paused because of an issue with the workspace account. Contact your workspace owner or admin to restore access.",
+            'data' => [
+                'company_name' => $companyName,
+                'contacts' => $contacts,
+            ],
+            'errors' => null,
+            'code' => 'workspace_paused',
+        ], 402);
     }
 
     public static function blockedResponse(

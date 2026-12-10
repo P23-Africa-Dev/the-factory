@@ -13,6 +13,7 @@ import {
   type BillingPlan,
 } from "@/lib/api/billing";
 import { ApiRequestError } from "@/lib/api/onboarding";
+import { formatShortDate } from "@/lib/billing/grace";
 import { logout } from "@/lib/api/auth";
 import { clearAuthSession, getAuthTokenFromDocument } from "@/lib/auth/session";
 import { useAuthStore } from "@/store/auth";
@@ -88,6 +89,11 @@ function SubscribePageInner() {
   });
 
   const isExpired = reason === "expired";
+  const isWorkspaceLocked =
+    isExpired &&
+    Boolean(data?.billing_status.workspace_locked) &&
+    data?.billing_status.subscription_status === "suspended";
+  const lockedPlanEnded = formatShortDate(data?.billing_status.current_period_end);
   const companyName = data?.billing_status.company_name;
   const isLocked =
     !!data?.billing_status.assigned_plan_key && !data.billing_status.can_choose_plan;
@@ -105,6 +111,12 @@ function SubscribePageInner() {
       (isExpired && !billing.auto_renews && !billing.is_demo);
     if (billing.has_active_subscription && !renewing) {
       router.replace("/dashboard");
+      return;
+    }
+    // Only the owner and admins see billing; everyone else gets the neutral
+    // "workspace temporarily unavailable" screen.
+    if (!billing.can_manage_billing) {
+      router.replace("/workspace-paused");
     }
   }, [data, router, isExpired]);
 
@@ -177,13 +189,27 @@ function SubscribePageInner() {
               {isExpired ? "Renew subscription" : "Subscription"}
             </p>
             <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold text-white tracking-tight">
-              {isExpired && companyName
-                ? `Renew access for ${companyName}`
-                : "Simple, transparent pricing"}
+              {isWorkspaceLocked
+                ? "Your workspace is locked"
+                : isExpired && companyName
+                  ? `Renew access for ${companyName}`
+                  : "Simple, transparent pricing"}
             </h1>
             <p className="text-sm sm:text-base text-gray-300 mt-4 max-w-2xl mx-auto">
-              Every plan includes the full Factory 23 platform plus monthly map credits for
-              Google-powered search. No contracts. No surprise fees.
+              {isWorkspaceLocked ? (
+                <>
+                  {companyName ?? "Your workspace"}&rsquo;s plan
+                  {lockedPlanEnded ? ` ended on ${lockedPlanEnded}` : " ended"} and wasn&rsquo;t renewed
+                  during the {data?.billing_status.grace_period_days ?? 7} day grace period. Your whole team, including agents, can&rsquo;t use
+                  Factory 23 until it&rsquo;s renewed. All your data is safe and comes back the moment
+                  you renew.
+                </>
+              ) : (
+                <>
+                  Every plan includes the full Factory 23 platform plus monthly map credits for
+                  Google-powered search. No contracts. No surprise fees.
+                </>
+              )}
             </p>
           </div>
 

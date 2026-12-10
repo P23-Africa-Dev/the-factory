@@ -232,6 +232,51 @@ class Company extends Model
         return BillingInterval::tryFrom($this->assigned_billing_interval);
     }
 
+    /**
+     * Owner and admins: the people who can renew and who get billing prompts.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, User>
+     */
+    public function billingManagers(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->users()
+            ->wherePivotIn('role', [CompanyUserRole::OWNER->value, CompanyUserRole::ADMIN->value])
+            ->orderByRaw("CASE WHEN company_users.role = 'owner' THEN 0 ELSE 1 END")
+            ->orderByPivot('joined_at')
+            ->get();
+    }
+
+    /**
+     * Names (no emails) of the people workers can contact when the workspace
+     * is locked. Owner first, then admins.
+     *
+     * @return list<array{name: string, role: string}>
+     */
+    public function workspaceContacts(): array
+    {
+        return $this->billingManagers()
+            ->map(static fn (User $user): array => [
+                'name' => (string) $user->name,
+                'role' => (string) $user->pivot?->role,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * True when the user is the owner or an admin of this company, based on
+     * their real membership (not an agent app session override).
+     */
+    public function isBillingManager(User $user): bool
+    {
+        $role = \Illuminate\Support\Facades\DB::table('company_users')
+            ->where('company_id', $this->id)
+            ->where('user_id', $user->id)
+            ->value('role');
+
+        return in_array($role, [CompanyUserRole::OWNER->value, CompanyUserRole::ADMIN->value], true);
+    }
+
     public function owner(): ?User
     {
         return $this->users()

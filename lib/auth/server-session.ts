@@ -13,6 +13,12 @@ export type ServerSessionState = {
 
 /** Where to send a session that has lost dashboard access. */
 export function subscribeRedirectPath(session: ServerSessionState): string {
+  // Only the owner and admins see billing. Everyone else gets the neutral
+  // "workspace temporarily unavailable" screen.
+  if (session.role !== "owner" && session.role !== "admin") {
+    return "/workspace-paused";
+  }
+
   const status = session.subscriptionStatus;
   const neverSubscribed = !status || status === "none" || status === "pending_payment";
 

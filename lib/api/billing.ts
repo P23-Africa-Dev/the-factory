@@ -15,6 +15,11 @@ export type BillingPlan = {
   annual_available?: boolean;
 };
 
+export type WorkspaceContact = {
+  name: string;
+  role: string;
+};
+
 export type BillingStatus = {
   company_id: number;
   company_name: string;
@@ -30,6 +35,12 @@ export type BillingStatus = {
   /** Whole days until the current period ends (negative once it has ended). */
   days_until_period_end?: number | null;
   is_demo?: boolean;
+  /** Nobody in the workspace can use it until someone renews. */
+  workspace_locked?: boolean;
+  /** Length of the grace window after a plan ends. */
+  grace_period_days?: number;
+  /** Owner and admins (names only), shown to workers on the lock screen. */
+  workspace_contacts?: WorkspaceContact[];
   has_active_subscription: boolean;
   has_paid_subscription: boolean;
   plan_key: string | null;
