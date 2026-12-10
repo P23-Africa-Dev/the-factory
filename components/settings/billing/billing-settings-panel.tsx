@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CreditCard, ExternalLink, Loader2 } from "lucide-react";
+import { AlertTriangle, CreditCard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { SettingsSectionCard } from "@/components/settings/settings-section-card";
 import { useSettingsAccess } from "@/hooks/use-settings-access";
@@ -25,6 +25,17 @@ function statusBadgeClass(status: string): string {
       return "bg-red-100 text-red-700";
     default:
       return "bg-gray-100 text-gray-600";
+  }
+}
+
+function statusLabel(status: string): string {
+  switch (status) {
+    case "grace":
+      return "overdue";
+    case "past_due":
+      return "payment failed";
+    default:
+      return status.replace(/_/g, " ");
   }
 }
 
@@ -81,6 +92,18 @@ export function BillingSettingsPanel() {
   }
 
   const plans = plansData?.plans;
+  const subscriptionStatus = status?.subscription_status ?? "none";
+  const enforced = status?.billing_enforced ?? true;
+  const isPastDue = subscriptionStatus === "past_due";
+  const isSuspended = subscriptionStatus === "suspended";
+  const needsRenewal = Boolean(status?.renewal_required) && !status?.is_demo;
+  const periodEnded =
+    typeof status?.days_until_period_end === "number" && status.days_until_period_end < 0;
+  const periodLabel = periodEnded
+    ? "Ended"
+    : status?.auto_renews
+      ? "Renews"
+      : "Ends";
 
   return (
     <div className="space-y-4">
@@ -100,11 +123,41 @@ export function BillingSettingsPanel() {
               </p>
             </div>
             <span
-              className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${statusBadgeClass(status?.subscription_status ?? "none")}`}
+              className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${statusBadgeClass(subscriptionStatus)}`}
             >
-              {(status?.subscription_status ?? "none").replace(/_/g, " ")}
+              {statusLabel(subscriptionStatus)}
             </span>
           </div>
+
+          {needsRenewal && (
+            <div
+              role="alert"
+              className={`flex items-start gap-3 rounded-xl border p-3.5 ${
+                isSuspended
+                  ? "border-red-200 bg-red-50 text-red-800"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+              <div className="text-[13px] leading-5">
+                <p className="font-semibold">
+                  {isSuspended
+                    ? "Your subscription has expired"
+                    : isPastDue
+                      ? "Your last payment failed"
+                      : "Your subscription is overdue"}
+                </p>
+                <p className="mt-0.5">
+                  {isSuspended
+                    ? `Your grace period ended${status?.grace_ends_at ? ` on ${formatDate(status.grace_ends_at)}` : ""}. Renew to restore access for your team.`
+                    : isPastDue
+                      ? `Update your payment method${status?.grace_ends_at ? ` by ${formatDate(status.grace_ends_at)}` : ""} to keep access.`
+                      : `Your plan ended on ${formatDate(status?.current_period_end ?? null)}. Renew${status?.grace_ends_at ? ` by ${formatDate(status.grace_ends_at)}` : ""} to keep access for your team.`}
+                  {!enforced && " Billing enforcement is currently off, so access is not affected yet."}
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
@@ -115,8 +168,12 @@ export function BillingSettingsPanel() {
               </p>
             </div>
             <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[11px] font-bold text-gray-400 uppercase">Renews</p>
-              <p className="text-[14px] font-semibold text-dash-dark mt-1">
+              <p className="text-[11px] font-bold text-gray-400 uppercase">{periodLabel}</p>
+              <p
+                className={`text-[14px] font-semibold mt-1 ${
+                  periodEnded && needsRenewal ? "text-red-600" : "text-dash-dark"
+                }`}
+              >
                 {formatDate(status?.current_period_end ?? null)}
               </p>
             </div>
@@ -137,6 +194,15 @@ export function BillingSettingsPanel() {
           )}
 
           <div className="flex flex-wrap gap-2 pt-2">
+            {canManageBilling && needsRenewal && !isPastDue && (
+              <Link
+                href="/subscribe?reason=expired"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 text-white text-[13px] font-semibold"
+              >
+                <RefreshCw size={14} />
+                Renew subscription
+              </Link>
+            )}
             {canManageBilling && status?.can_choose_plan && (
               <Link
                 href="/billing/change-plan"
@@ -147,7 +213,9 @@ export function BillingSettingsPanel() {
             )}
             {canManageBilling && !status?.can_choose_plan && (
               <p className="text-[12px] text-gray-500 self-center">
-                Your plan is managed by Factory23. Contact support to change seats.
+                {needsRenewal
+                  ? "Your plan is managed by Factory23. Renew it here, or contact support to change seats."
+                  : "Your plan is managed by Factory23. Contact support to change seats."}
               </p>
             )}
             {canManageBilling && status?.has_stripe_customer && (

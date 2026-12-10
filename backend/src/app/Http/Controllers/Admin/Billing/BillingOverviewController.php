@@ -8,16 +8,23 @@ use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Services\Billing\BillingEnforcementSettingService;
+use App\Services\Billing\SubscriptionStateReconciler;
 use App\Support\Billing\BillingPlanCatalog;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class BillingOverviewController extends Controller
 {
-    public function __construct(private readonly BillingEnforcementSettingService $billingEnforcement) {}
+    public function __construct(
+        private readonly BillingEnforcementSettingService $billingEnforcement,
+        private readonly SubscriptionStateReconciler $reconciler,
+    ) {}
 
     public function __invoke(): View
     {
+        // Count from the real status, not whatever the last nightly run left.
+        $this->reconciler->reconcileDue();
+
         $plans = $this->plans();
 
         $stats = [
@@ -29,6 +36,17 @@ class BillingOverviewController extends Controller
                 ->count(),
             'active_subscription_companies' => Company::query()
                 ->where('subscription_status', SubscriptionStatus::ACTIVE->value)
+                ->count(),
+            'overdue_companies' => Company::query()
+                ->where('is_demo', false)
+                ->whereIn('subscription_status', [
+                    SubscriptionStatus::GRACE->value,
+                    SubscriptionStatus::PAST_DUE->value,
+                ])
+                ->count(),
+            'suspended_companies' => Company::query()
+                ->where('is_demo', false)
+                ->where('subscription_status', SubscriptionStatus::SUSPENDED->value)
                 ->count(),
             'pending_payment_companies' => Company::query()
                 ->where('subscription_status', SubscriptionStatus::PENDING_PAYMENT->value)

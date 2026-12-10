@@ -95,11 +95,16 @@ class Company extends Model
     /**
      * Effective org-wide access, honoring the runtime Billing Enforcement toggle.
      *
-     * - GRACE status          => always true (manual or lifecycle grace bypasses billing)
+     * - Demo accounts         => always true
      * - Enforcement disabled  => always true (all accounts work freely)
-     * - Enforcement enabled   => true only when the company has a paid ACTIVE subscription
+     * - GRACE / PAST_DUE      => true until the grace window ends (manual grace
+     *                            with no end date stays open)
+     * - Otherwise             => true only for a paid ACTIVE subscription whose
+     *                            period has not ended
      *
      * Use this for API payloads and any gating logic that must mirror middleware behavior.
+     * Callers should run SubscriptionStateReconciler first so the stored status is current;
+     * the date checks here keep access correct even if they did not.
      */
     public function hasEffectiveSubscriptionAccess(): bool
     {
@@ -107,15 +112,51 @@ class Company extends Model
             return true;
         }
 
-        if ($this->subscriptionStatusEnum() === SubscriptionStatus::GRACE) {
-            return true;
-        }
-
         if (! app(BillingEnforcementSettingService::class)->isEnabled()) {
             return true;
         }
 
-        return $this->hasPaidSubscription();
+        $status = $this->subscriptionStatusEnum();
+        $graceEndsAt = $this->subscription_grace_ends_at;
+
+        if ($status === SubscriptionStatus::GRACE) {
+            return $graceEndsAt === null || $graceEndsAt->isFuture();
+        }
+
+        if ($status === SubscriptionStatus::PAST_DUE) {
+            return $graceEndsAt !== null && $graceEndsAt->isFuture();
+        }
+
+        if (! $this->hasPaidSubscription()) {
+            return false;
+        }
+
+        $periodEnd = $this->subscription_current_period_end;
+
+        if ($periodEnd === null || $periodEnd->isFuture()) {
+            return true;
+        }
+
+        // Period ended but not reconciled yet: honor the grace window it will get.
+        $graceDays = max(0, (int) config('billing.grace_period_days', 7));
+
+        return $periodEnd->copy()->addDays($graceDays)->isFuture();
+    }
+
+    /**
+     * True when the account is overdue: its period ended and it is running on
+     * the grace window, or its last Stripe payment failed.
+     */
+    public function isSubscriptionOverdue(): bool
+    {
+        if ($this->isDemo() || $this->hasComplimentaryAccess()) {
+            return false;
+        }
+
+        return in_array($this->subscriptionStatusEnum(), [
+            SubscriptionStatus::GRACE,
+            SubscriptionStatus::PAST_DUE,
+        ], true);
     }
 
     /**

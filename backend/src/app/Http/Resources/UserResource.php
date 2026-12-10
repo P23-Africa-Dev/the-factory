@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Services\Billing\BillingEnforcementSettingService;
+use App\Services\Billing\SubscriptionStateReconciler;
 use App\Support\AvatarUrlResolver;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -32,7 +33,19 @@ class UserResource extends JsonResource
             'companies.subscription_status',
             'companies.subscription_plan_key',
             'companies.assigned_plan_key',
+            'companies.subscription_current_period_end',
+            'companies.subscription_grace_ends_at',
         ]);
+
+        if ($activeCompany !== null) {
+            // Keep /user/me (used by the dashboard layout guard) in step with
+            // the period dates, not just the last nightly billing run.
+            try {
+                app(SubscriptionStateReconciler::class)->reconcile($activeCompany);
+            } catch (\Throwable) {
+                // The date aware access checks below still apply.
+            }
+        }
 
         $billingActive = $activeCompany?->hasEffectiveSubscriptionAccess() ?? false;
         $paidSubscription = $activeCompany?->hasPaidSubscription() ?? false;
@@ -83,6 +96,9 @@ class UserResource extends JsonResource
                 'has_paid_subscription' => $paidSubscription,
                 'assigned_plan_key' => $activeCompany->assigned_plan_key,
                 'billing_enforced' => $billingEnforced,
+                'is_overdue' => $activeCompany->isSubscriptionOverdue(),
+                'current_period_end' => $activeCompany->subscription_current_period_end?->toIso8601String(),
+                'grace_ends_at' => $activeCompany->subscription_grace_ends_at?->toIso8601String(),
             ] : null,
             'created_at' => $this->created_at->toIso8601String(),
         ];

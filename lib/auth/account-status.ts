@@ -10,6 +10,8 @@ export const ACCOUNT_STATUS_CODES = [
 export const SUBSCRIPTION_STATUS_CODES = [
   "subscription_required",
   "subscription_suspended",
+  "subscription_grace_expired",
+  "subscription_past_due",
 ] as const;
 
 export type SubscriptionStatusCode = (typeof SUBSCRIPTION_STATUS_CODES)[number];
@@ -64,7 +66,8 @@ export function handleSubscriptionRequired(
 
   redirectPending = true;
   const params = new URLSearchParams();
-  params.set("reason", code === "subscription_suspended" ? "expired" : "required");
+  // Anything other than "never subscribed" is a renewal of an existing plan.
+  params.set("reason", code === "subscription_required" ? "required" : "expired");
   if (message) {
     params.set("message", message);
   }

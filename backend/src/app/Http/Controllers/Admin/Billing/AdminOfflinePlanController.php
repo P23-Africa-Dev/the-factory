@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin\Billing;
 
 use App\Enums\BillingInterval;
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Services\Admin\AdminActionLogger;
@@ -55,6 +56,16 @@ class AdminOfflinePlanController extends Controller
             'payment_start_date' => (string) $validated['payment_start_date'],
         ]);
 
-        return back()->with('status', 'Offline plan updated. Seat limit and renewal dates now reflect the selected plan.');
+        $company->refresh();
+        $periodEnd = $company->subscription_current_period_end?->format('M j, Y');
+        $graceEnd = $company->subscription_grace_ends_at?->format('M j, Y');
+
+        $message = match ($company->subscriptionStatusEnum()) {
+            SubscriptionStatus::GRACE => "Offline plan updated. The period ended on {$periodEnd}, so the account is now overdue and in its grace period until {$graceEnd}.",
+            SubscriptionStatus::SUSPENDED => "Offline plan updated. The period ended on {$periodEnd} and the grace period ended on {$graceEnd}, so the account is now suspended.",
+            default => "Offline plan updated. Seat limit follows the selected plan and the period runs until {$periodEnd}.",
+        };
+
+        return back()->with('status', $message);
     }
 }

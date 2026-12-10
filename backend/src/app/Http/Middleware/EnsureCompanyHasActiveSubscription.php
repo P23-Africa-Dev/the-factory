@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Enums\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Billing\BillingEnforcementSettingService;
+use App\Services\Billing\SubscriptionStateReconciler;
 use App\Services\Company\CompanyContextService;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ class EnsureCompanyHasActiveSubscription
     public function __construct(
         private readonly CompanyContextService $companyContext,
         private readonly BillingEnforcementSettingService $billingEnforcement,
+        private readonly SubscriptionStateReconciler $reconciler,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -54,6 +56,14 @@ class EnsureCompanyHasActiveSubscription
             return $next($request);
         }
 
+        // Apply any period or grace expiry right now rather than waiting for
+        // the nightly billing job, so access matches the dates immediately.
+        try {
+            $this->reconciler->reconcile($company);
+        } catch (\Throwable) {
+            // Fall through: the date aware access check below still applies.
+        }
+
         if ($company->hasEffectiveSubscriptionAccess()) {
             return $next($request);
         }
@@ -69,7 +79,7 @@ class EnsureCompanyHasActiveSubscription
 
         $message = match ($status) {
             SubscriptionStatus::SUSPENDED => 'Your subscription has expired. Please renew to restore access to your dashboard.',
-            SubscriptionStatus::GRACE => 'Your subscription requires renewal to keep dashboard access.',
+            SubscriptionStatus::GRACE => 'Your grace period has ended. Please renew to restore access to your dashboard.',
             SubscriptionStatus::PAST_DUE => 'Your last payment failed. Please update your billing to restore dashboard access.',
             default => 'A subscription is required before you can access the dashboard.',
         };

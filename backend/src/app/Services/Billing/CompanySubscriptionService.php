@@ -25,6 +25,7 @@ class CompanySubscriptionService
         private readonly CompanySeatLimitService $seatLimitService,
         private readonly BillingEnforcementSettingService $billingEnforcement,
         private readonly MapCreditService $mapCredits,
+        private readonly SubscriptionStateReconciler $reconciler,
     ) {}
 
     /**
@@ -47,15 +48,33 @@ class CompanySubscriptionService
      */
     public function statusPayload(Company $company, bool $canManageBilling = true, ?string $viewerRole = null): array
     {
+        // Bring the stored status in line with the period and grace dates
+        // before anything reads it, so the app, the control dashboard and the
+        // access middleware all agree the moment a period ends.
+        $this->reconciler->reconcile($company);
+
         $usage = $this->seatLimitService->usage($company);
         $status = $company->subscriptionStatusEnum();
+        $billingEnforced = $this->billingEnforcement->isEnabled();
+        $hasStripeSubscription = $this->hasActiveCashierSubscription($company);
+        $periodEnd = $company->subscription_current_period_end;
+        $isOverdue = $company->isSubscriptionOverdue();
+        $isSuspended = ! $company->isDemo() && $status === SubscriptionStatus::SUSPENDED;
 
         return [
             'company_id' => $company->id,
             'company_name' => $company->name,
             'public_company_id' => $company->company_id,
-            'billing_enforced' => $this->billingEnforcement->isEnabled(),
+            'billing_enforced' => $billingEnforced,
             'subscription_status' => $status->value,
+            'is_overdue' => $isOverdue,
+            // The user should be prompted to renew or fix payment.
+            'renewal_required' => $isOverdue || $isSuspended,
+            // Offline / admin managed periods do not renew on their own.
+            'auto_renews' => $hasStripeSubscription,
+            'days_until_period_end' => $periodEnd !== null
+                ? (int) floor(now()->diffInDays($periodEnd, false))
+                : null,
             'has_active_subscription' => $company->hasEffectiveSubscriptionAccess(),
             'has_paid_subscription' => $company->hasPaidSubscription(),
             'is_demo' => $company->isDemo(),
@@ -67,7 +86,7 @@ class CompanySubscriptionService
             'can_manage_billing' => $canManageBilling,
             'viewer_role' => $viewerRole,
             'has_stripe_customer' => $company->hasStripeId(),
-            'has_active_stripe_subscription' => $this->hasActiveCashierSubscription($company),
+            'has_active_stripe_subscription' => $hasStripeSubscription,
             'current_period_start' => $company->subscription_current_period_start?->toIso8601String(),
             'current_period_end' => $company->subscription_current_period_end?->toIso8601String(),
             'grace_ends_at' => $company->subscription_grace_ends_at?->toIso8601String(),
@@ -340,9 +359,14 @@ class CompanySubscriptionService
             'subscription_current_period_end' => isset($stripeSubscription->current_period_end)
                 ? now()->createFromTimestamp($stripeSubscription->current_period_end)
                 : $company->subscription_current_period_end,
-            'subscription_grace_ends_at' => $subscriptionStatus === SubscriptionStatus::ACTIVE
-                ? null
-                : $company->subscription_grace_ends_at,
+            'subscription_grace_ends_at' => match (true) {
+                $subscriptionStatus === SubscriptionStatus::ACTIVE => null,
+                // A failed payment gets the same grace window as an ended period
+                // while Stripe retries, instead of locking the workspace at once.
+                $subscriptionStatus === SubscriptionStatus::PAST_DUE => $company->subscription_grace_ends_at
+                    ?? now()->addDays($this->reconciler->graceDays()),
+                default => $company->subscription_grace_ends_at,
+            },
         ])->save();
 
         if ($subscriptionStatus === SubscriptionStatus::ACTIVE) {
@@ -452,6 +476,10 @@ class CompanySubscriptionService
         ])->save();
 
         $this->mapCredits->allocateForActivation($company->fresh());
+
+        // A backdated start can put the period (and even its grace window) in
+        // the past. Apply that right away instead of waiting for the nightly job.
+        $this->reconciler->reconcile($company->refresh());
     }
 
     private function resolveBillableCompany(User $user, ?int $companyId = null, bool $requireBillingRole = true): Company
