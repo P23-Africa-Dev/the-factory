@@ -47,7 +47,7 @@ function SubscribePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
-  const [selectedInterval, setBillingInterval] = useState<"monthly" | "annual">("monthly");
+  const [selectedInterval, setBillingInterval] = useState<"monthly" | "annual" | null>(null);
   const [pendingPlanKey, setPendingPlanKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -62,12 +62,14 @@ function SubscribePageInner() {
     },
   });
 
-  // Locked accounts can only check out on their assigned interval.
-  const lockedInterval = data?.billing_status.can_choose_plan
-    ? null
-    : data?.billing_status.assigned_billing_interval;
+  // Start on the interval the workspace is already on (or was assigned), but
+  // let the owner switch between monthly and annual when renewing.
+  const currentPlanKey =
+    data?.billing_status.plan_key ?? data?.billing_status.assigned_plan_key ?? null;
+  const currentInterval =
+    data?.billing_status.billing_interval ?? data?.billing_status.assigned_billing_interval ?? null;
   const interval: "monthly" | "annual" =
-    lockedInterval === "monthly" || lockedInterval === "annual" ? lockedInterval : selectedInterval;
+    selectedInterval ?? (currentInterval === "annual" ? "annual" : "monthly");
 
   const checkoutMutation = useMutation({
     mutationFn: async (plan: BillingPlan) => {
@@ -93,10 +95,14 @@ function SubscribePageInner() {
     isExpired &&
     Boolean(data?.billing_status.workspace_locked) &&
     data?.billing_status.subscription_status === "suspended";
-  const lockedPlanEnded = formatShortDate(data?.billing_status.current_period_end);
   const companyName = data?.billing_status.company_name;
-  const isLocked =
-    !!data?.billing_status.assigned_plan_key && !data.billing_status.can_choose_plan;
+  const lockedPlanEnded = formatShortDate(data?.billing_status.current_period_end);
+  // One string, so JSX line breaks can never swallow the spaces between parts.
+  const lockedMessage =
+    `${companyName ?? "Your workspace"}’s plan ${lockedPlanEnded ? `ended on ${lockedPlanEnded}` : "ended"} ` +
+    `and wasn’t renewed during the ${data?.billing_status.grace_period_days ?? 7} day grace period. ` +
+    "Your whole team, including agents, can’t use Factory 23 until it’s renewed. " +
+    "All your data is safe and comes back the moment you renew.";
   const canManageBilling = data?.billing_status.can_manage_billing ?? true;
   const viewerRole = data?.billing_status.viewer_role ?? null;
 
@@ -197,13 +203,7 @@ function SubscribePageInner() {
             </h1>
             <p className="text-sm sm:text-base text-gray-300 mt-4 max-w-2xl mx-auto">
               {isWorkspaceLocked ? (
-                <>
-                  {companyName ?? "Your workspace"}&rsquo;s plan
-                  {lockedPlanEnded ? ` ended on ${lockedPlanEnded}` : " ended"} and wasn&rsquo;t renewed
-                  during the {data?.billing_status.grace_period_days ?? 7} day grace period. Your whole team, including agents, can&rsquo;t use
-                  Factory 23 until it&rsquo;s renewed. All your data is safe and comes back the moment
-                  you renew.
-                </>
+                lockedMessage
               ) : (
                 <>
                   Every plan includes the full Factory 23 platform plus monthly map credits for
@@ -213,13 +213,11 @@ function SubscribePageInner() {
             </p>
           </div>
 
-          {isLocked && (
-            <div className="mb-8 inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-xs text-white/90">
-              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z" />
-              </svg>
-              Your account has been assigned a specific plan. Select it below to proceed.
-            </div>
+          {isExpired && currentPlanKey && canManageBilling && (
+            <p className="mb-8 text-xs text-white/70 text-center">
+              Your current plan is marked below. You can renew it, pick a bigger or smaller plan, or
+              switch between monthly and annual.
+            </p>
           )}
 
           {/* Interval toggle */}
@@ -359,6 +357,11 @@ function SubscribePageInner() {
                           <div className="col-span-5 text-left">
                             <span className={`text-[16px] font-medium block ${isHovered ? "text-white" : "text-[#0B252C]"}`}>
                               {plan.label}
+                              {plan.key === currentPlanKey && (
+                                <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#9BDD7C]/30 text-[#0B252C]">
+                                  Current
+                                </span>
+                              )}
                             </span>
                             <span className={`text-[12px] ${isHovered ? "text-white/70" : "text-[#4A5F64]"}`}>
                               ≈ {includedCredits(plan).toLocaleString()} map credits/mo
@@ -423,7 +426,14 @@ function SubscribePageInner() {
                   <div key={plan.key} className="w-full rounded-2xl border border-white/10 bg-white p-5 flex flex-col gap-4 text-[#0B252C]">
                     <div className="flex justify-between items-center">
                       <div>
-                        <span className="font-bold text-lg block">{plan.label}</span>
+                        <span className="font-bold text-lg block">
+                          {plan.label}
+                          {plan.key === currentPlanKey && (
+                            <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#9BDD7C]/30 text-[#0B252C]">
+                              Current
+                            </span>
+                          )}
+                        </span>
                         <span className="text-[12px] text-[#4A5F64]">
                           ≈ {includedCredits(plan).toLocaleString()} map credits/mo
                         </span>

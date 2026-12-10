@@ -566,9 +566,9 @@ class BillingSystemTest extends TestCase
         $this->assertSame(SubscriptionStatus::SUSPENDED->value, $company->fresh()->subscription_status);
     }
 
-    public function test_assigned_plan_locks_billing_plans_catalog(): void
+    public function test_assigned_plan_is_a_default_not_a_lock_in_the_catalog(): void
     {
-        ['user' => $user, 'company' => $company] = $this->createCompanyWithOwner([
+        ['user' => $user] = $this->createCompanyWithOwner([
             'assigned_plan_key' => 'up_to_10',
         ]);
 
@@ -576,10 +576,10 @@ class BillingSystemTest extends TestCase
             ->getJson('/api/v1/billing/plans');
 
         $response->assertOk();
-        $plans = $response->json('data.plans');
-        $this->assertCount(1, $plans);
-        $this->assertSame('up_to_10', $plans[0]['key']);
-        $this->assertFalse($response->json('data.billing_status.can_choose_plan'));
+        $keys = array_column($response->json('data.plans'), 'key');
+        $this->assertContains('up_to_10', $keys);
+        $this->assertTrue($response->json('data.billing_status.can_choose_plan'));
+        $this->assertSame('up_to_10', $response->json('data.billing_status.assigned_plan_key'));
     }
 
     public function test_checkout_returns_validation_error_when_stripe_is_not_configured(): void
@@ -724,7 +724,7 @@ class BillingSystemTest extends TestCase
             );
     }
 
-    public function test_locked_assigned_plan_rejects_other_plans_on_change_plan(): void
+    public function test_assigned_plan_allows_other_plans_and_intervals_on_change_plan(): void
     {
         ['user' => $user, 'company' => $company] = $this->createCompanyWithOwner([
             'assigned_plan_key' => 'up_to_5',
@@ -747,17 +747,21 @@ class BillingSystemTest extends TestCase
         config()->set('cashier.key', 'pk_test_x');
         config()->set('cashier.secret', 'sk_test_x');
 
-        $response = $this->withToken($this->ownerToken($user))
-            ->postJson('/api/v1/billing/change-plan', [
-                'plan_key' => 'up_to_10',
-                'interval' => 'monthly',
-            ]);
+        foreach ([['up_to_10', 'monthly'], ['up_to_5', 'annual']] as [$planKey, $interval]) {
+            $response = $this->withToken($this->ownerToken($user))
+                ->postJson('/api/v1/billing/change-plan', [
+                    'plan_key' => $planKey,
+                    'interval' => $interval,
+                ]);
 
-        $response->assertStatus(422)
-            ->assertJsonPath(
-                'errors.plan_key.0',
+            // It may still fail further on (no real Stripe in tests), but never
+            // because the plan or interval differs from the assigned one.
+            $this->assertNotSame(
                 'Your account is assigned to a specific plan. Please select the assigned plan.',
+                $response->json('errors.plan_key.0'),
             );
+            $this->assertNull($response->json('errors.interval.0'));
+        }
     }
 
     public function test_checkout_upgrade_context_allowed_for_offline_paid_without_stripe_sub(): void

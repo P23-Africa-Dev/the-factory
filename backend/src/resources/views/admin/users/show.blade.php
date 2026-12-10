@@ -384,7 +384,7 @@
                     <div class="mt-3 p-2 rounded" style="background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2)">
                         <div class="small fw-semibold mb-1" style="font-size:.78rem">Update plan (offline)</div>
                         <p style="font-size:.72rem;color:var(--text-muted)" class="mb-2">
-                            Use for locked or offline paid accounts that cannot self upgrade. Sets the plan and seat limit, and the period runs one interval from the payment start date. A start date far enough back makes the account overdue (grace) or suspended straight away.
+                            Use to record a payment made outside the app. Sets the plan and seat limit, and the period runs one interval from the payment start date. A start date far enough back makes the account overdue (grace) or suspended straight away.
                         </p>
                         <form method="POST" action="{{ route('admin.billing.companies.offline-plan.update', $company) }}" class="d-grid gap-2">
                             @csrf
@@ -446,7 +446,7 @@
                         </button>
                     </form>
                     <p style="font-size:.72rem;color:var(--text-muted)" class="mt-2 mb-0">
-                        Locked plans (assigned by admin) cannot self upgrade in the app. Use Update offline plan or a payment link above.
+                        The assigned plan is the default the owner sees when renewing. Owners and admins can still upgrade, downgrade or switch between monthly and annual in the app.
                     </p>
                 </div>
             @endif

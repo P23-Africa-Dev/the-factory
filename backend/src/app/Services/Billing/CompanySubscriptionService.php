@@ -204,6 +204,7 @@ class CompanySubscriptionService
         $stripeSubscription = $company->subscription('default')?->asStripeSubscription();
 
         $company->forceFill([
+            ...$this->assignedPlanFollows($company, $planKey, $interval),
             'subscription_plan_key' => $planKey,
             'subscription_billing_interval' => $interval->value,
             'subscription_status' => SubscriptionStatus::ACTIVE->value,
@@ -225,6 +226,25 @@ class CompanySubscriptionService
         }
 
         return $this->statusPayload($fresh);
+    }
+
+    /**
+     * When a workspace with an assigned plan buys a different plan or interval
+     * itself, move the assignment along so the control dashboard and the next
+     * offline renewal default to what they actually pay for.
+     *
+     * @return array<string, string>
+     */
+    private function assignedPlanFollows(Company $company, ?string $planKey, BillingInterval $interval): array
+    {
+        if ($company->lockedPlanKey() === null || $planKey === null) {
+            return [];
+        }
+
+        return [
+            'assigned_plan_key' => $planKey,
+            'assigned_billing_interval' => $interval->value,
+        ];
     }
 
     public function hasActiveCashierSubscription(Company $company): bool
@@ -442,6 +462,7 @@ class CompanySubscriptionService
         }
 
         $company->forceFill([
+            ...$this->assignedPlanFollows($company, $planKey !== '' ? $planKey : null, $interval),
             'subscription_plan_key' => $planKey !== '' ? $planKey : $company->subscription_plan_key,
             'subscription_billing_interval' => $interval->value,
             'subscription_status' => SubscriptionStatus::ACTIVE->value,
@@ -560,19 +581,9 @@ class CompanySubscriptionService
             ]);
         }
 
-        if ($lockedPlan !== null && $lockedPlan !== $planKey && ! $allowLockedPlan) {
-            throw ValidationException::withMessages([
-                'plan_key' => ['Your account is assigned to a specific plan. Please select the assigned plan.'],
-            ]);
-        }
-
-        $lockedInterval = $company->lockedBillingInterval();
-
-        if ($lockedInterval !== null && $lockedInterval !== $interval && ! $allowLockedPlan) {
-            throw ValidationException::withMessages([
-                'interval' => ['Your account is assigned to a specific billing interval.'],
-            ]);
-        }
+        // The assigned plan and interval are defaults, not locks: any active
+        // plan and either interval can be chosen. The assigned plan itself
+        // stays purchasable even if it is no longer offered publicly.
     }
 
     private function assertCheckoutContextAllowed(Company $company, string $context, string $planKey): void
@@ -585,13 +596,8 @@ class CompanySubscriptionService
             ]);
         }
 
-        if ($context === 'upgrade') {
-            $this->seatLimitService->assertCanSwitchToPlan($company, $planKey);
-
-            return;
-        }
-
-        // onboarding / renewal: allow pending payment and expired renewals
+        // Any context can pick a smaller plan, so it must still fit the team.
+        $this->seatLimitService->assertCanSwitchToPlan($company, $planKey);
     }
 
     public function ensureStripeConfigured(): void

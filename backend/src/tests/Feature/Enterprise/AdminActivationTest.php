@@ -547,7 +547,7 @@ class AdminActivationTest extends TestCase
                 'assigned_plan_key' => 'up_to_5',
                 'assigned_billing_interval' => 'monthly',
                 'already_paid' => true,
-                'payment_start_date' => '2026-09-01',
+                'payment_start_date' => now()->toDateString(),
             ])
             ->assertRedirect(route('admin.enterprise.demo-requests.show', $demoRequest));
 
@@ -560,8 +560,8 @@ class AdminActivationTest extends TestCase
         $this->assertSame('active', $company->subscription_status);
         $this->assertSame('up_to_5', $company->subscription_plan_key);
         $this->assertSame('monthly', $company->subscription_billing_interval);
-        $this->assertSame('2026-09-01', $company->subscription_current_period_start?->format('Y-m-d'));
-        $this->assertSame('2026-10-01', $company->subscription_current_period_end?->format('Y-m-d'));
+        $this->assertSame(now()->toDateString(), $company->subscription_current_period_start?->format('Y-m-d'));
+        $this->assertSame(now()->startOfDay()->addMonth()->toDateString(), $company->subscription_current_period_end?->format('Y-m-d'));
         Notification::assertNothingSent();
     }
 

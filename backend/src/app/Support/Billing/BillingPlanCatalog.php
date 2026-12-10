@@ -149,20 +149,20 @@ final class BillingPlanCatalog
     {
         $plans = self::all();
 
-        if ($lockedPlanKey !== null) {
-            $plans = array_intersect_key($plans, [$lockedPlanKey => true]);
-        } else {
-            // Only surface active plans that have at least one purchasable price ID.
-            // A locked/assigned plan is always kept so the user still sees it (marked unavailable).
-            $plans = array_filter($plans, static function (array $plan): bool {
-                if (! (bool) ($plan['is_active'] ?? true)) {
-                    return false;
-                }
+        // Active plans with at least one purchasable price ID, plus the
+        // workspace's assigned plan (kept even if it is no longer offered).
+        $plans = array_filter($plans, static function (array $plan, string $key) use ($lockedPlanKey): bool {
+            if ($lockedPlanKey !== null && $key === $lockedPlanKey) {
+                return true;
+            }
 
-                return self::hasPriceId($plan, 'monthly_price_id')
-                    || self::hasPriceId($plan, 'annual_price_id');
-            });
-        }
+            if (! (bool) ($plan['is_active'] ?? true)) {
+                return false;
+            }
+
+            return self::hasPriceId($plan, 'monthly_price_id')
+                || self::hasPriceId($plan, 'annual_price_id');
+        }, ARRAY_FILTER_USE_BOTH);
 
         return collect($plans)->map(function (array $plan, string $key): array {
             return [
