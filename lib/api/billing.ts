@@ -21,6 +21,15 @@ export type BillingStatus = {
   public_company_id: string;
   billing_enforced: boolean;
   subscription_status: string;
+  /** Period ended (grace window) or last Stripe payment failed. */
+  is_overdue?: boolean;
+  /** Overdue or suspended: the user should be prompted to renew or fix payment. */
+  renewal_required?: boolean;
+  /** True when a live Stripe subscription renews the plan automatically. */
+  auto_renews?: boolean;
+  /** Whole days until the current period ends (negative once it has ended). */
+  days_until_period_end?: number | null;
+  is_demo?: boolean;
   has_active_subscription: boolean;
   has_paid_subscription: boolean;
   plan_key: string | null;

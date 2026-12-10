@@ -46,7 +46,7 @@ function SubscribePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
-  const [interval, setBillingInterval] = useState<"monthly" | "annual">("monthly");
+  const [selectedInterval, setBillingInterval] = useState<"monthly" | "annual">("monthly");
   const [pendingPlanKey, setPendingPlanKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -60,6 +60,13 @@ function SubscribePageInner() {
       return response.data;
     },
   });
+
+  // Locked accounts can only check out on their assigned interval.
+  const lockedInterval = data?.billing_status.can_choose_plan
+    ? null
+    : data?.billing_status.assigned_billing_interval;
+  const interval: "monthly" | "annual" =
+    lockedInterval === "monthly" || lockedInterval === "annual" ? lockedInterval : selectedInterval;
 
   const checkoutMutation = useMutation({
     mutationFn: async (plan: BillingPlan) => {
@@ -88,10 +95,19 @@ function SubscribePageInner() {
   const viewerRole = data?.billing_status.viewer_role ?? null;
 
   useEffect(() => {
-    if (data && data.billing_status.has_active_subscription) {
+    if (!data) return;
+    const billing = data.billing_status;
+    // Overdue accounts still have access during grace, and plans that do not
+    // renew on their own can be renewed early, so only send people back when
+    // there is genuinely nothing to pay for.
+    const renewing =
+      Boolean(billing.renewal_required) ||
+      (isExpired && !billing.auto_renews && !billing.is_demo);
+    if (billing.has_active_subscription && !renewing) {
       router.replace("/dashboard");
     }
-  }, [data, router]);
+  }, [data, router, isExpired]);
+
 
   async function handleSignOut() {
     if (isSigningOut) {

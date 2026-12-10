@@ -69,6 +69,20 @@
                 <div style="font-size:.75rem;color:var(--text-muted)">Company level assignments</div>
             </div>
         </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-card p-3">
+                <div class="stat-label mb-1">Overdue</div>
+                <div class="stat-value" style="color:#d97706">{{ $stats['overdue_companies'] }}</div>
+                <div style="font-size:.75rem;color:var(--text-muted)">Grace period or failed payment</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-card p-3">
+                <div class="stat-label mb-1">Suspended</div>
+                <div class="stat-value" style="color:#dc2626">{{ $stats['suspended_companies'] }}</div>
+                <div style="font-size:.75rem;color:var(--text-muted)">Grace ended without renewal</div>
+            </div>
+        </div>
     </div>
 
     <div class="row g-3">
