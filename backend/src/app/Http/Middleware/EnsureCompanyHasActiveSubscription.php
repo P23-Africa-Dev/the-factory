@@ -42,9 +42,10 @@ class EnsureCompanyHasActiveSubscription
             return $next($request);
         }
 
-        if ($user->internal_role !== null) {
-            return $next($request);
-        }
+        // Note: `internal_role` is set on every agent, supervisor and admin a
+        // company creates (it is not a Factory23 staff flag), so it must not
+        // skip this check. Factory23 staff use the separate admin guard, and
+        // support sessions are let through above.
 
         if ($this->isExempt($request)) {
             return $next($request);
