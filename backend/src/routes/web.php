@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Billing\BillingEnforcementController;
 use App\Http\Controllers\Admin\Billing\BillingOverviewController;
 use App\Http\Controllers\Admin\Billing\AdminOfflinePlanController;
+use App\Http\Controllers\Admin\Billing\AdminPaymentSupportRequestController;
 use App\Http\Controllers\Admin\Billing\AdminPaymentLinkController;
 use App\Http\Controllers\Admin\Billing\BillingPlanController;
 use App\Http\Controllers\Admin\Billing\CompanyDemoController;
@@ -171,6 +172,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 ->name('companies.demo.update');
             Route::post('/companies/{company}/offline-plan', [AdminOfflinePlanController::class, 'update'])
                 ->name('companies.offline-plan.update');
+
+            Route::prefix('support-requests')->name('support-requests.')->group(function (): void {
+                Route::get('/', [AdminPaymentSupportRequestController::class, 'index'])->name('index');
+                Route::get('/{supportRequest}', [AdminPaymentSupportRequestController::class, 'show'])->name('show');
+                Route::patch('/{supportRequest}', [AdminPaymentSupportRequestController::class, 'update'])->name('update');
+            });
         });
 
         // ── Map Credits (Google API usage & allocation) ────────

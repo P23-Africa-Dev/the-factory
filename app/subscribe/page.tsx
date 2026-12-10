@@ -14,6 +14,7 @@ import {
 } from "@/lib/api/billing";
 import { ApiRequestError } from "@/lib/api/onboarding";
 import { formatShortDate } from "@/lib/billing/grace";
+import { PaymentSupportButton } from "@/components/billing/payment-support-button";
 import { logout } from "@/lib/api/auth";
 import { clearAuthSession, getAuthTokenFromDocument } from "@/lib/auth/session";
 import { useAuthStore } from "@/store/auth";
@@ -582,6 +583,13 @@ function SubscribePageInner() {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Manual payments and Stripe problems: hand the renewal to the Factory23 team. */}
+          {isExpired && canManageBilling && data && (
+            <div className="mt-8 flex justify-center">
+              <PaymentSupportButton existing={data.billing_status.payment_support_request} tone="dark" />
             </div>
           )}
 

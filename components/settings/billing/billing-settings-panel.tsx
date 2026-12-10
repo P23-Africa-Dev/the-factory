@@ -14,6 +14,7 @@ import {
 import { getBillingPlans } from "@/lib/api/billing";
 import { PaymentMethodsCard } from "@/components/settings/billing/payment-methods-card";
 import { RenewalTimelineCard } from "@/components/settings/billing/renewal-timeline-card";
+import { PaymentSupportButton } from "@/components/billing/payment-support-button";
 import { daysLeftLabel, formatDay, formatShortDate, graceDates } from "@/lib/billing/grace";
 
 function statusBadgeClass(status: string): string {
@@ -234,6 +235,9 @@ export function BillingSettingsPanel() {
                 <ExternalLink size={14} />
                 Manage invoices & subscription
               </button>
+            )}
+            {canManageBilling && status && (
+              <PaymentSupportButton existing={status.payment_support_request} tone="light" />
             )}
             {!canManageBilling && (
               <p className="text-[12px] text-gray-500">

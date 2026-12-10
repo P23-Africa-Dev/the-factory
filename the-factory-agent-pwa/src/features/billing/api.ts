@@ -17,6 +17,16 @@ export type BillingPlan = {
   annual_available?: boolean;
 };
 
+export type PaymentSupportReason = 'managed_by_factory23' | 'card_payment_issue' | 'other';
+
+export type PaymentSupportRequestSummary = {
+  id: number;
+  status: string;
+  reason: string;
+  created_at: string | null;
+  already_open?: boolean;
+};
+
 export type BillingStatus = {
   company_name: string;
   billing_enforced: boolean;
@@ -29,6 +39,7 @@ export type BillingStatus = {
   workspace_locked?: boolean;
   workspace_contacts?: { name: string; role: string }[];
   grace_period_days?: number;
+  payment_support_request?: PaymentSupportRequestSummary | null;
   has_active_subscription: boolean;
   plan_key: string | null;
   billing_interval: string | null;
@@ -65,6 +76,15 @@ export async function createRenewalCheckout(payload: {
 }): Promise<string> {
   const res = await client.post<Envelope<{ checkout_url: string }>>('/billing/checkout', payload);
   return res.data.data.checkout_url;
+}
+
+/** "Need help paying? Contact Factory23": recorded for the control dashboard and emailed to support. */
+export async function requestPaymentSupport(payload: {
+  reason: PaymentSupportReason;
+  message?: string;
+}): Promise<PaymentSupportRequestSummary> {
+  const res = await client.post<Envelope<PaymentSupportRequestSummary>>('/billing/support-request', payload);
+  return res.data.data;
 }
 
 export async function createBillingPortalUrl(): Promise<string> {

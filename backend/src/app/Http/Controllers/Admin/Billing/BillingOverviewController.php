@@ -44,6 +44,9 @@ class BillingOverviewController extends Controller
                     SubscriptionStatus::PAST_DUE->value,
                 ])
                 ->count(),
+            'open_payment_requests' => \App\Models\PaymentSupportRequest::query()
+                ->where('status', '!=', \App\Models\PaymentSupportRequest::STATUS_RESOLVED)
+                ->count(),
             'suspended_companies' => Company::query()
                 ->where('is_demo', false)
                 ->where('subscription_status', SubscriptionStatus::SUSPENDED->value)

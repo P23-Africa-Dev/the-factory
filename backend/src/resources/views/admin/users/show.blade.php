@@ -347,6 +347,15 @@
                         <div class="detail-label">Renewal</div>
                         <div class="detail-value">{{ ($billingStatus['auto_renews'] ?? false) ? 'Stripe auto renew' : 'Manual (offline or payment link)' }}</div>
                     </div>
+                    @if (! empty($billingStatus['payment_support_request']))
+                        <a href="{{ route('admin.billing.support-requests.show', $billingStatus['payment_support_request']['id']) }}"
+                            class="alert alert-info d-block mt-2 mb-0 text-decoration-none" style="font-size:.75rem">
+                            <i class="bi bi-life-preserver me-1"></i>
+                            Payment help requested
+                            {{ \Carbon\Carbon::parse($billingStatus['payment_support_request']['created_at'])->format('M j') }}.
+                            Open the request to follow up.
+                        </a>
+                    @endif
                     @unless ($billingStatus['billing_enforced'])
                         <div class="alert alert-warning mt-2 mb-0" style="font-size:.75rem">
                             Billing enforcement is off. Status still follows the dates, but the user keeps full access and sees no renewal prompts until it is turned on.

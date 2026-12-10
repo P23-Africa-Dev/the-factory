@@ -83,6 +83,15 @@
                 <div style="font-size:.75rem;color:var(--text-muted)">Grace ended without renewal</div>
             </div>
         </div>
+        <div class="col-6 col-lg-3">
+            <a href="{{ route('admin.billing.support-requests.index') }}" class="text-decoration-none">
+                <div class="stat-card p-3">
+                    <div class="stat-label mb-1">Payment Requests</div>
+                    <div class="stat-value" style="color:#4f46e5">{{ $stats['open_payment_requests'] }}</div>
+                    <div style="font-size:.75rem;color:var(--text-muted)">Need follow up</div>
+                </div>
+            </a>
+        </div>
     </div>
 
     <div class="row g-3">
