@@ -107,7 +107,7 @@ export function RenewPlanPanel({ showTimeline = true }: { showTimeline?: boolean
   const busy = checkout.isPending;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {currentPlan && !showAllPlans ? (
         <div className="rounded-[24px] bg-white p-5 text-[#0B252C]">
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#4A5F64]">Your current plan</p>
@@ -122,7 +122,7 @@ export function RenewPlanPanel({ showTimeline = true }: { showTimeline?: boolean
             </p>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F7F6] px-3.5 py-2.5 text-[13px]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F7F6] px-3.5 py-2 text-[13px]">
             <span>
               Billed <span className="font-semibold">{interval === 'monthly' ? 'monthly' : 'annually'}</span>
               {currentInterval && interval !== currentInterval && (
@@ -147,7 +147,7 @@ export function RenewPlanPanel({ showTimeline = true }: { showTimeline?: boolean
             type="button"
             onClick={() => checkout.mutate(currentPlan)}
             disabled={busy || !available(currentPlan, interval)}
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#9BDD7C] px-5 py-3 text-[15px] font-semibold text-[#0B252C] disabled:opacity-60"
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#9BDD7C] px-5 py-3 text-[15px] font-semibold text-[#0B252C] disabled:opacity-60"
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
             {busy
@@ -244,8 +244,14 @@ export function RenewPlanPanel({ showTimeline = true }: { showTimeline?: boolean
         </div>
       )}
 
-      {/* Manual payments and Stripe problems: hand the renewal to the Factory23 team. */}
-      <PaymentSupportButton existing={status.payment_support_request} />
+      {/* Manual payments and Stripe problems: hand the renewal to the Factory23 team.
+          Kept right under the card so it's visible without scrolling, as on the web. */}
+      <div className="space-y-1.5">
+        {!status.payment_support_request && (
+          <p className="text-center text-xs text-white/60">Paying another way, or card not working?</p>
+        )}
+        <PaymentSupportButton existing={status.payment_support_request} />
+      </div>
 
       {showTimeline && (status.is_overdue || locked) && (
         <div id="what-happens" className="rounded-[24px] border border-white/10 bg-white/5 p-4">
