@@ -13,6 +13,7 @@ import {
   type BillingStatus,
 } from './api';
 import { daysLeftLabel, formatDay, formatShortDate, graceDates } from './grace';
+import { PaymentSupportButton } from './PaymentSupportButton';
 
 type Interval = 'monthly' | 'annual';
 
@@ -242,6 +243,9 @@ export function RenewPlanPanel({ showTimeline = true }: { showTimeline?: boolean
           })}
         </div>
       )}
+
+      {/* Manual payments and Stripe problems: hand the renewal to the Factory23 team. */}
+      <PaymentSupportButton existing={status.payment_support_request} />
 
       {showTimeline && (status.is_overdue || locked) && (
         <div id="what-happens" className="rounded-[24px] border border-white/10 bg-white/5 p-4">

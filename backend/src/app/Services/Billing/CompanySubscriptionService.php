@@ -80,6 +80,8 @@ class CompanySubscriptionService
             // Nobody in the workspace can use it until someone renews.
             'workspace_locked' => ! $hasAccess,
             'grace_period_days' => $this->reconciler->graceDays(),
+            // Open "Need help paying? Contact Factory23" request, if any.
+            'payment_support_request' => app(PaymentSupportRequestService::class)->snapshotFor($company),
             // Owner and admins (names only), shown to workers on the lock screen.
             'workspace_contacts' => $company->workspaceContacts(),
             'has_paid_subscription' => $company->hasPaidSubscription(),
