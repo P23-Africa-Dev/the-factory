@@ -5,6 +5,7 @@ import { Lock, PauseCircle, UserRound } from 'lucide-react';
 import { client } from '@/lib/api/client';
 import { useAuth } from '@/features/auth';
 import { workspaceLockEvents, type WorkspaceLock } from '@/lib/auth/workspaceLockEvents';
+import { RenewPlanPanel } from '@/features/billing/RenewPlanPanel';
 
 const RECHECK_MS = 60_000;
 
@@ -71,9 +72,9 @@ export function WorkspaceLockOverlay(): React.ReactElement | null {
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="workspace-lock-title"
-      className="fixed inset-0 z-[10001] flex items-center justify-center bg-[#051014]/95 backdrop-blur-md px-6"
+      className="fixed inset-0 z-[10001] flex items-start justify-center overflow-y-auto bg-[#051014]/95 backdrop-blur-md px-5 py-10"
     >
-      <div className="w-full max-w-sm rounded-[28px] border border-white/10 bg-[#0B2330] p-7 text-left shadow-2xl">
+      <div className="my-auto w-full max-w-sm rounded-[28px] border border-white/10 bg-[#0B2330] p-6 text-left shadow-2xl">
         <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white/80">
           {lock.canRenew ? <Lock size={22} /> : <PauseCircle size={22} />}
         </div>
@@ -84,10 +85,12 @@ export function WorkspaceLockOverlay(): React.ReactElement | null {
               Your workspace is locked
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-white/65">
-              The plan for {companyName} wasn&rsquo;t renewed during the grace period. Your whole team,
-              including agents, can&rsquo;t use Factory 23 until it&rsquo;s renewed. All your data is safe.
-              Sign in to Factory 23 on the web to renew, and everyone gets access back straight away.
+              {`The plan for ${companyName} wasn’t renewed during the grace period. Your whole team, including agents, can’t use Factory 23 until it’s renewed. All your data is safe and comes back the moment you renew.`}
             </p>
+            {/* Same renewal as the web: current plan first, other options on request. */}
+            <div className="mt-5">
+              <RenewPlanPanel showTimeline={false} />
+            </div>
           </>
         ) : (
           <>
@@ -95,8 +98,7 @@ export function WorkspaceLockOverlay(): React.ReactElement | null {
               Workspace temporarily unavailable
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-white/65">
-              Access to {companyName} has been paused because of an issue with the workspace account.
-              Your saved work is safe. Contact your workspace owner or admin to restore access.
+              {`Access to ${companyName} has been paused because of an issue with the workspace account. Your saved work is safe. Contact your workspace owner or admin to restore access.`}
             </p>
 
             <p className="mt-5 text-[11px] font-bold uppercase tracking-wider text-white/40">Who to contact</p>
