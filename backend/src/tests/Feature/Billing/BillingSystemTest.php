@@ -429,6 +429,101 @@ class BillingSystemTest extends TestCase
         $this->withToken($this->ownerToken($user))->getJson('/api/v1/dashboard/overview')->assertOk();
     }
 
+    /**
+     * @return array{company: Company, owner: User, admin: User, supervisor: User, agent: User}
+     */
+    private function lockedWorkspaceWithTeam(array $companyAttributes = []): array
+    {
+        ['company' => $company, 'user' => $owner] = $this->createCompanyWithOwner(array_merge([
+            'subscription_status' => SubscriptionStatus::SUSPENDED->value,
+        ], $companyAttributes));
+        $owner->forceFill(['name' => 'Clark Kent'])->save();
+
+        $members = [];
+        foreach (['admin' => 'Lois Lane', 'supervisor' => 'Jimmy Olsen', 'agent' => 'Perry White'] as $role => $name) {
+            $members[$role] = User::factory()->create(['name' => $name, 'onboarding_completed_at' => now()]);
+            $company->users()->attach($members[$role]->id, ['role' => $role, 'joined_at' => now()]);
+        }
+
+        return ['company' => $company, 'owner' => $owner] + $members;
+    }
+
+    public function test_workers_get_a_neutral_lock_with_contact_names_only(): void
+    {
+        ['supervisor' => $supervisor, 'agent' => $agent] = $this->lockedWorkspaceWithTeam();
+
+        foreach ([$supervisor, $agent] as $worker) {
+            $response = $this->withToken($this->ownerToken($worker))
+                ->getJson('/api/v1/dashboard/overview');
+
+            $response->assertStatus(402)
+                ->assertJsonPath('code', 'workspace_paused')
+                ->assertJsonPath('data.contacts', [
+                    ['name' => 'Clark Kent', 'role' => 'owner'],
+                    ['name' => 'Lois Lane', 'role' => 'admin'],
+                ])
+                ->assertJsonMissingPath('data.subscription_status')
+                ->assertJsonMissingPath('data.grace_ends_at');
+
+            $this->assertStringNotContainsStringIgnoringCase('subscription', (string) $response->json('message'));
+            $this->assertStringNotContainsString('@', json_encode($response->json('data.contacts')));
+        }
+    }
+
+    public function test_owner_and_admin_get_the_billing_lock(): void
+    {
+        ['owner' => $owner, 'admin' => $admin] = $this->lockedWorkspaceWithTeam();
+
+        foreach ([$owner, $admin] as $manager) {
+            $this->withToken($this->ownerToken($manager))
+                ->getJson('/api/v1/dashboard/overview')
+                ->assertStatus(402)
+                ->assertJsonPath('code', 'subscription_suspended');
+        }
+    }
+
+    public function test_grace_and_lock_emails_go_to_owner_and_admins_only(): void
+    {
+        Notification::fake();
+
+        [
+            'company' => $company, 'owner' => $owner, 'admin' => $admin,
+            'supervisor' => $supervisor, 'agent' => $agent,
+        ] = $this->lockedWorkspaceWithTeam(['subscription_status' => SubscriptionStatus::PENDING_PAYMENT->value]);
+
+        app(CompanySubscriptionService::class)->activateOfflinePayment(
+            $company, 'up_to_5', BillingInterval::MONTHLY, now()->subMonth()->subDays(2),
+        );
+
+        $this->assertSame(SubscriptionStatus::GRACE->value, $company->fresh()->subscription_status);
+        Notification::assertSentTo([$owner, $admin], \App\Notifications\SubscriptionGraceStartedNotification::class);
+        Notification::assertNotSentTo([$supervisor, $agent], \App\Notifications\SubscriptionGraceStartedNotification::class);
+    }
+
+    public function test_cancelled_stripe_plan_follows_the_same_grace_rules(): void
+    {
+        ['company' => $company] = $this->createCompanyWithOwner([
+            'subscription_status' => SubscriptionStatus::ACTIVE->value,
+            'subscription_plan_key' => 'up_to_5',
+        ]);
+
+        $service = app(CompanySubscriptionService::class);
+
+        // Cancelled, but the paid period still runs: keep full access.
+        $service->syncFromStripeSubscription($company, \Stripe\Subscription::constructFrom([
+            'id' => 'sub_test', 'status' => 'canceled', 'current_period_end' => now()->addDays(4)->timestamp,
+        ]));
+        $this->assertSame(SubscriptionStatus::ACTIVE->value, $company->fresh()->subscription_status);
+
+        // Paid period ended 2 days ago: grace, like an offline or payment link plan.
+        $service->syncFromStripeSubscription($company->fresh(), \Stripe\Subscription::constructFrom([
+            'id' => 'sub_test', 'status' => 'canceled', 'current_period_end' => now()->subDays(2)->timestamp,
+        ]));
+        $fresh = $company->fresh();
+        $this->assertSame(SubscriptionStatus::GRACE->value, $fresh->subscription_status);
+        $this->assertTrue($fresh->subscription_grace_ends_at->isFuture());
+    }
+
     public function test_payment_link_generation_and_resolution(): void
     {
         ['company' => $company] = $this->createCompanyWithOwner();

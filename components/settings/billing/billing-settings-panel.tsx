@@ -13,6 +13,8 @@ import {
 } from "@/lib/api/billing";
 import { getBillingPlans } from "@/lib/api/billing";
 import { PaymentMethodsCard } from "@/components/settings/billing/payment-methods-card";
+import { RenewalTimelineCard } from "@/components/settings/billing/renewal-timeline-card";
+import { daysLeftLabel, formatDay, formatShortDate, graceDates } from "@/lib/billing/grace";
 
 function statusBadgeClass(status: string): string {
   switch (status) {
@@ -97,6 +99,8 @@ export function BillingSettingsPanel() {
   const isPastDue = subscriptionStatus === "past_due";
   const isSuspended = subscriptionStatus === "suspended";
   const needsRenewal = Boolean(status?.renewal_required) && !status?.is_demo;
+  const grace = graceDates(status?.grace_ends_at);
+  const endedOn = formatShortDate(status?.current_period_end);
   const periodEnded =
     typeof status?.days_until_period_end === "number" && status.days_until_period_end < 0;
   const periodLabel = periodEnded
@@ -142,18 +146,20 @@ export function BillingSettingsPanel() {
               <div className="text-[13px] leading-5">
                 <p className="font-semibold">
                   {isSuspended
-                    ? "Your subscription has expired"
-                    : isPastDue
-                      ? "Your last payment failed"
-                      : "Your subscription is overdue"}
+                    ? "Your workspace is locked"
+                    : grace && grace.daysLeft <= 1
+                      ? "Last day to renew"
+                      : `${isPastDue ? "Your last payment failed" : "Your subscription is overdue"}${grace ? ` · ${daysLeftLabel(grace.daysLeft)}` : ""}`}
                 </p>
                 <p className="mt-0.5">
                   {isSuspended
-                    ? `Your grace period ended${status?.grace_ends_at ? ` on ${formatDate(status.grace_ends_at)}` : ""}. Renew to restore access for your team.`
-                    : isPastDue
-                      ? `Update your payment method${status?.grace_ends_at ? ` by ${formatDate(status.grace_ends_at)}` : ""} to keep access.`
-                      : `Your plan ended on ${formatDate(status?.current_period_end ?? null)}. Renew${status?.grace_ends_at ? ` by ${formatDate(status.grace_ends_at)}` : ""} to keep access for your team.`}
-                  {!enforced && " Billing enforcement is currently off, so access is not affected yet."}
+                    ? `Your plan ended${endedOn ? ` on ${endedOn}` : ""} and wasn't renewed during the grace period. Your whole team, including agents, can't use Factory23 until it's renewed. All your data is safe and comes back the moment you renew.`
+                    : grace && grace.daysLeft <= 1
+                      ? `${isPastDue ? "Update your payment method" : "Renew"} today to avoid your workspace being locked tomorrow, ${formatDay(grace.lockDay)}.`
+                      : isPastDue
+                        ? `Update your payment method${grace ? ` by ${formatDay(grace.lastDay)}` : ""} to keep using Factory23.${grace ? ` If it isn't updated, your workspace will be locked on ${formatDay(grace.lockDay)} for everyone on your team, including agents.` : ""} Your data stays safe.`
+                        : `Your plan ended${endedOn ? ` on ${endedOn}` : ""}. Renew${grace ? ` by ${formatDay(grace.lastDay)}` : ""} to keep using Factory23.${grace ? ` If it isn't renewed, your workspace will be locked on ${formatDay(grace.lockDay)} for everyone on your team, including agents.` : ""} Your data stays safe.`}
+                  {!enforced && " Billing enforcement is currently off, so access isn't affected yet."}
                 </p>
               </div>
             </div>
@@ -237,6 +243,8 @@ export function BillingSettingsPanel() {
           </div>
         </div>
       </SettingsSectionCard>
+
+      {canManageBilling && needsRenewal && status && <RenewalTimelineCard status={status} />}
 
       {canManageBilling && <PaymentMethodsCard />}
     </div>

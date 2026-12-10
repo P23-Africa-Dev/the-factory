@@ -13,6 +13,7 @@ import { env } from '@/constants/env';
 import { appStore, getActiveCompanyId } from '@/lib/storage/stores';
 import { waitForAuthReady } from '@/lib/auth/authReady';
 import { sessionEvents } from '@/lib/auth/sessionEvents';
+import { WORKSPACE_LOCK_CODES, lockFromResponse, workspaceLockEvents } from '@/lib/auth/workspaceLockEvents';
 import { resolveApiErrorMessage } from '@/lib/api/errors';
 import { readSession } from '@/session/sessionStore';
 import { homeFor } from '@/session/appMode';
@@ -123,6 +124,15 @@ client.interceptors.response.use(
       if (apiError.message) params.set('message', apiError.message);
       const query = params.toString();
       window.location.href = query ? `/login?${query}` : '/login';
+      return Promise.reject(apiError);
+    }
+
+    // Workspace locked (plan not renewed after the grace period). Show the
+    // full screen lock; it clears itself once access is restored.
+    if (apiError.status === 402 && apiError.code && WORKSPACE_LOCK_CODES.has(apiError.code)) {
+      workspaceLockEvents.lock(
+        lockFromResponse(apiError.code, responseData?.data as Record<string, unknown> | undefined),
+      );
       return Promise.reject(apiError);
     }
 

@@ -10,6 +10,7 @@ use App\Notifications\SubscriptionGraceStartedNotification;
 use App\Notifications\SubscriptionSuspendedNotification;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Throwable;
 
 /**
@@ -205,20 +206,21 @@ class SubscriptionStateReconciler
         $companyId = (int) $company->id;
         $send = static function () use ($companyId, $to, $graceEndsAt): void {
             $company = Company::query()->find($companyId);
-            $owner = $company?->owner();
+            // Owner and admins can both renew, so both are told.
+            $managers = $company?->billingManagers();
 
-            if (! $company || ! $owner) {
+            if (! $company || ! $managers || $managers->isEmpty()) {
                 return;
             }
 
             try {
                 if ($to === SubscriptionStatus::GRACE && $graceEndsAt !== null) {
-                    $owner->notify(new SubscriptionGraceStartedNotification(
+                    Notification::send($managers, new SubscriptionGraceStartedNotification(
                         companyName: $company->name,
                         graceEndsAt: $graceEndsAt,
                     ));
                 } elseif ($to === SubscriptionStatus::SUSPENDED) {
-                    $owner->notify(new SubscriptionSuspendedNotification(
+                    Notification::send($managers, new SubscriptionSuspendedNotification(
                         companyName: $company->name,
                     ));
                 }

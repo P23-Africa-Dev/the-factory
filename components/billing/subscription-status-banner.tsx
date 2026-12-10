@@ -3,56 +3,70 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CalendarClock, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, Clock, X } from "lucide-react";
 import { getBillingStatus, type BillingStatus } from "@/lib/api/billing";
 import { getAuthTokenFromDocument } from "@/lib/auth/session";
+import { daysLeftLabel, formatDay, formatShortDate, graceDates } from "@/lib/billing/grace";
 
-// Offline / admin managed plans do not renew on their own, so warn this many
-// days before the period ends.
+// Warn this many days before the paid period ends. Applies to every plan,
+// however it was paid (checkout, payment link or recorded offline).
 const UPCOMING_RENEWAL_DAYS = 7;
 const DISMISS_KEY = "billing.renewal_notice_dismissed";
-
-function formatDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
+export const CONSEQUENCES_HREF = "/settings/billing#what-happens";
 
 type Notice = {
-  tone: "warning" | "info";
+  tone: "warning" | "danger" | "info";
   title: string;
   body: string;
   ctaLabel: string;
   ctaHref: string;
+  showConsequencesLink: boolean;
   dismissible: boolean;
 };
 
-export function billingNotice(status: BillingStatus | undefined): Notice | null {
-  if (!status || !status.billing_enforced || status.is_demo) return null;
-
-  const canManage = status.can_manage_billing;
-  const graceEnds = formatDate(status.grace_ends_at);
-  const periodEnd = formatDate(status.current_period_end);
+/**
+ * Billing notices are for owners and admins only. Supervisors, members and
+ * agents keep working as normal during the grace period and only ever see the
+ * neutral lock screen if the workspace is actually locked.
+ */
+export function billingNotice(status: BillingStatus | undefined, now: Date = new Date()): Notice | null {
+  if (!status || !status.billing_enforced || status.is_demo || !status.can_manage_billing) return null;
 
   if (status.is_overdue) {
     const pastDue = status.subscription_status === "past_due";
-    const deadline = graceEnds ? ` by ${graceEnds}` : "";
+    const grace = graceDates(status.grace_ends_at, now);
+    const ctaLabel = pastDue ? "Update payment" : "Renew now";
+    const ctaHref = pastDue ? "/settings/billing" : "/subscribe?reason=expired";
+
+    if (grace && grace.daysLeft <= 1) {
+      return {
+        tone: "danger",
+        title: "Last day to renew",
+        body: pastDue
+          ? `Update your payment method today to avoid your workspace being locked tomorrow, ${formatDay(grace.lockDay)}.`
+          : `Renew today to avoid your workspace being locked tomorrow, ${formatDay(grace.lockDay)}.`,
+        ctaLabel,
+        ctaHref,
+        showConsequencesLink: true,
+        dismissible: false,
+      };
+    }
+
+    const ended = formatShortDate(status.current_period_end);
+    const countdown = grace ? ` · ${daysLeftLabel(grace.daysLeft)}` : "";
+    const consequence = grace
+      ? ` If it isn't ${pastDue ? "updated" : "renewed"}, your workspace will be locked on ${formatDay(grace.lockDay)} for everyone on your team, including agents, until you ${pastDue ? "update it" : "renew"}. Your data stays safe.`
+      : " Your data stays safe.";
 
     return {
       tone: "warning",
-      title: pastDue ? "Your last payment failed" : "Your subscription is overdue",
+      title: (pastDue ? "Your last payment failed" : "Your subscription is overdue") + countdown,
       body: pastDue
-        ? canManage
-          ? `Update your payment method${deadline} to keep access for your whole team.`
-          : `Ask your workspace owner or admin to update the payment method${deadline} to keep access.`
-        : canManage
-          ? `Your plan ended${periodEnd ? ` on ${periodEnd}` : ""}. Renew${deadline} to keep access for your whole team.`
-          : `Your workspace plan ended${periodEnd ? ` on ${periodEnd}` : ""}. Ask your workspace owner or admin to renew${deadline}.`,
-      ctaLabel: pastDue ? "Update payment" : "Renew now",
-      ctaHref: pastDue ? "/settings/billing" : "/subscribe?reason=expired",
+        ? `Update your payment method${grace ? ` by ${formatDay(grace.lastDay)}` : ""} to keep using Factory23.${consequence}`
+        : `Your plan ended${ended ? ` on ${ended}` : ""}. Renew${grace ? ` by ${formatDay(grace.lastDay)}` : ""} to keep using Factory23.${consequence}`,
+      ctaLabel,
+      ctaHref,
+      showConsequencesLink: true,
       dismissible: false,
     };
   }
@@ -61,27 +75,59 @@ export function billingNotice(status: BillingStatus | undefined): Notice | null 
 
   if (
     status.subscription_status === "active" &&
-    !status.auto_renews &&
     typeof days === "number" &&
     days >= 0 &&
     days <= UPCOMING_RENEWAL_DAYS
   ) {
-    const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+    const ends = formatShortDate(status.current_period_end);
+
+    if (status.auto_renews) {
+      // Stripe charges the saved card on its own. Only speak up when there is
+      // no card to charge, otherwise the renewal would fail into grace.
+      if (status.payment_method?.last_four) return null;
+
+      return {
+        tone: "info",
+        title: `Your plan renews on ${ends ?? "soon"}`,
+        body: "There's no card on file for the renewal. Add one to keep your team working without interruption.",
+        ctaLabel: "Add card",
+        ctaHref: "/settings/billing",
+        showConsequencesLink: false,
+        dismissible: true,
+      };
+    }
 
     return {
       tone: "info",
-      title: `Your plan ends ${when}`,
-      body: canManage
-        ? `Renew before ${periodEnd ?? "it ends"} to avoid any interruption.`
-        : `Ask your workspace owner or admin to renew before ${periodEnd ?? "it ends"}.`,
+      title: `Your plan ends on ${ends ?? "soon"}`,
+      body: "Renew before then to keep your team working without interruption.",
       ctaLabel: "Renew plan",
       ctaHref: "/subscribe?reason=expired",
+      showConsequencesLink: false,
       dismissible: true,
     };
   }
 
   return null;
 }
+
+const TONE_CLASSES: Record<Notice["tone"], { box: string; icon: string; button: string }> = {
+  warning: {
+    box: "bg-amber-50 border-amber-200 text-amber-900",
+    icon: "text-amber-600",
+    button: "bg-amber-600 hover:bg-amber-700",
+  },
+  danger: {
+    box: "bg-red-50 border-red-200 text-red-900",
+    icon: "text-red-600",
+    button: "bg-red-600 hover:bg-red-700",
+  },
+  info: {
+    box: "bg-sky-50 border-sky-200 text-sky-900",
+    icon: "text-sky-600",
+    button: "bg-sky-600 hover:bg-sky-700",
+  },
+};
 
 export function SubscriptionStatusBanner() {
   const [dismissed, setDismissed] = useState(() => {
@@ -105,49 +151,47 @@ export function SubscriptionStatusBanner() {
 
   if (!notice || (notice.dismissible && dismissed)) return null;
 
-  const warning = notice.tone === "warning";
-  const Icon = warning ? AlertTriangle : CalendarClock;
-  const showCta = data?.can_manage_billing ?? false;
+  const tone = TONE_CLASSES[notice.tone];
+  const Icon = notice.tone === "danger" ? Clock : notice.tone === "warning" ? AlertTriangle : CalendarClock;
 
   return (
-    <div
-      role={warning ? "alert" : "status"}
-      className={`w-full border-b ${
-        warning ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-sky-50 border-sky-200 text-sky-900"
-      }`}
-    >
+    <div role={notice.tone === "info" ? "status" : "alert"} className={`w-full border-b ${tone.box}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Icon size={18} className={warning ? "text-amber-600 shrink-0" : "text-sky-600 shrink-0"} />
-        <p className="text-[13px] flex-1 min-w-[200px]">
-          <span className="font-semibold">{notice.title}.</span> {notice.body}
-        </p>
-        {showCta && (
+        <Icon size={18} className={`${tone.icon} shrink-0`} />
+        <div className="text-[13px] flex-1 min-w-[220px]">
+          <p className="font-semibold">{notice.title}</p>
+          <p>{notice.body}</p>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          {notice.showConsequencesLink && (
+            <Link href={CONSEQUENCES_HREF} className="text-[12px] font-semibold underline underline-offset-2">
+              What happens if I don&rsquo;t renew
+            </Link>
+          )}
           <Link
             href={notice.ctaHref}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold text-white ${
-              warning ? "bg-amber-600 hover:bg-amber-700" : "bg-sky-600 hover:bg-sky-700"
-            }`}
+            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-semibold text-white ${tone.button}`}
           >
             {notice.ctaLabel}
           </Link>
-        )}
-        {notice.dismissible && (
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => {
-              setDismissed(true);
-              try {
-                window.sessionStorage.setItem(DISMISS_KEY, "1");
-              } catch {
-                // sessionStorage unavailable: dismissal lasts for this page only.
-              }
-            }}
-            className="shrink-0 p-1 rounded-md hover:bg-black/5"
-          >
-            <X size={14} />
-          </button>
-        )}
+          {notice.dismissible && (
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => {
+                setDismissed(true);
+                try {
+                  window.sessionStorage.setItem(DISMISS_KEY, "1");
+                } catch {
+                  // sessionStorage unavailable: dismissal lasts for this page only.
+                }
+              }}
+              className="p-1 rounded-md hover:bg-black/5"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

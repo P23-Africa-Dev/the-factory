@@ -59,6 +59,7 @@ class CompanySubscriptionService
         $hasStripeSubscription = $this->hasActiveCashierSubscription($company);
         $periodEnd = $company->subscription_current_period_end;
         $isOverdue = $company->isSubscriptionOverdue();
+        $hasAccess = $company->hasEffectiveSubscriptionAccess();
         $isSuspended = ! $company->isDemo() && $status === SubscriptionStatus::SUSPENDED;
 
         return [
@@ -75,7 +76,12 @@ class CompanySubscriptionService
             'days_until_period_end' => $periodEnd !== null
                 ? (int) floor(now()->diffInDays($periodEnd, false))
                 : null,
-            'has_active_subscription' => $company->hasEffectiveSubscriptionAccess(),
+            'has_active_subscription' => $hasAccess,
+            // Nobody in the workspace can use it until someone renews.
+            'workspace_locked' => ! $hasAccess,
+            'grace_period_days' => $this->reconciler->graceDays(),
+            // Owner and admins (names only), shown to workers on the lock screen.
+            'workspace_contacts' => $company->workspaceContacts(),
             'has_paid_subscription' => $company->hasPaidSubscription(),
             'is_demo' => $company->isDemo(),
             'plan_key' => $company->subscription_plan_key,
@@ -349,6 +355,34 @@ class CompanySubscriptionService
             default => $company->subscriptionStatusEnum(),
         };
 
+        $periodEnd = isset($stripeSubscription->current_period_end)
+            ? now()->createFromTimestamp($stripeSubscription->current_period_end)
+            : $company->subscription_current_period_end;
+
+        $graceEndsAt = match (true) {
+            $subscriptionStatus === SubscriptionStatus::ACTIVE => null,
+            // A failed payment gets the same grace window as an ended period
+            // while Stripe retries, instead of locking the workspace at once.
+            $subscriptionStatus === SubscriptionStatus::PAST_DUE => $company->subscription_grace_ends_at
+                ?? now()->addDays($this->reconciler->graceDays()),
+            default => $company->subscription_grace_ends_at,
+        };
+
+        // A cancelled Stripe plan follows the same path as any other plan that
+        // was not renewed (offline, payment link, checkout): it stays usable
+        // until its paid period ends, then gets the grace window, then locks.
+        if ($stripeStatus === 'canceled' && $periodEnd !== null) {
+            if ($periodEnd->isFuture()) {
+                $subscriptionStatus = SubscriptionStatus::ACTIVE;
+                $graceEndsAt = null;
+            } else {
+                $graceEndsAt = $periodEnd->copy()->addDays($this->reconciler->graceDays());
+                $subscriptionStatus = $graceEndsAt->isFuture()
+                    ? SubscriptionStatus::GRACE
+                    : SubscriptionStatus::SUSPENDED;
+            }
+        }
+
         $company->forceFill([
             'subscription_plan_key' => $planKey ?? $company->subscription_plan_key,
             'subscription_billing_interval' => $interval?->value ?? $company->subscription_billing_interval,
@@ -356,20 +390,11 @@ class CompanySubscriptionService
             'subscription_current_period_start' => isset($stripeSubscription->current_period_start)
                 ? now()->createFromTimestamp($stripeSubscription->current_period_start)
                 : $company->subscription_current_period_start,
-            'subscription_current_period_end' => isset($stripeSubscription->current_period_end)
-                ? now()->createFromTimestamp($stripeSubscription->current_period_end)
-                : $company->subscription_current_period_end,
-            'subscription_grace_ends_at' => match (true) {
-                $subscriptionStatus === SubscriptionStatus::ACTIVE => null,
-                // A failed payment gets the same grace window as an ended period
-                // while Stripe retries, instead of locking the workspace at once.
-                $subscriptionStatus === SubscriptionStatus::PAST_DUE => $company->subscription_grace_ends_at
-                    ?? now()->addDays($this->reconciler->graceDays()),
-                default => $company->subscription_grace_ends_at,
-            },
+            'subscription_current_period_end' => $periodEnd,
+            'subscription_grace_ends_at' => $graceEndsAt,
         ])->save();
 
-        if ($subscriptionStatus === SubscriptionStatus::ACTIVE) {
+        if ($subscriptionStatus === SubscriptionStatus::ACTIVE && in_array($stripeStatus, ['active', 'trialing'], true)) {
             $fresh = $company->fresh();
 
             // Plan change (upgrade/downgrade) => grant the new allocation immediately.
