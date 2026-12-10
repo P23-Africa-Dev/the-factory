@@ -69,9 +69,8 @@ export function DriveConfirmDialog({
 }) {
   return (
     <OverlayPortal>
-    <div className="fixed inset-0 z-[10060] flex items-center justify-center px-6" role="alertdialog" aria-modal="true" aria-labelledby="drive-confirm-title">
-      <button type="button" aria-label="Cancel" onClick={onCancel} className="absolute inset-0 bg-black/70" />
-      <SwipeableSheet onClose={onCancel} className="relative w-full max-w-sm rounded-2xl bg-[#0B2733] border border-white/10 p-5 shadow-2xl">
+    <div className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/70 px-6" role="alertdialog" aria-modal="true" aria-labelledby="drive-confirm-title">
+      <div className="relative w-full max-w-sm rounded-2xl bg-[#0B2733] border border-white/10 p-5 shadow-2xl">
         <h3 id="drive-confirm-title" className="text-base font-semibold text-white">
           {title}
         </h3>
@@ -94,7 +93,7 @@ export function DriveConfirmDialog({
             {busy ? 'Deleting…' : confirmLabel}
           </button>
         </div>
-      </SwipeableSheet>
+      </div>
     </div>
     </OverlayPortal>
   );

@@ -5,6 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, CheckCircle2, X } from 'lucide-react';
 import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 
 import type { Task } from '@/manager/features/tasks/types';
 import { taskApi } from '@/manager/features/tasks/api';
@@ -200,6 +202,19 @@ export function CompleteRequirementsSheet({
     }
   };
 
+  const isDirty = photos.length > 0 || note.trim() !== '';
+  const dismissal = useModalDismissal({
+    open: visible,
+    mode: 'form',
+    isDirty,
+    isSubmitting,
+    onClose: () => onDismiss?.(),
+    onDiscard: () => {
+      setPhotos([]);
+      setNote('');
+    },
+  });
+
   if (!visible || !mounted) return null;
 
   return createPortal(
@@ -209,9 +224,12 @@ export function CompleteRequirementsSheet({
       aria-modal="true"
       aria-labelledby="complete-task-title"
     >
-      {onDismiss && <div className="absolute inset-0" onClick={onDismiss} />}
+      {onDismiss && <div className="absolute inset-0" onClick={dismissal.handleBackdropClick} />}
       <SwipeableSheet
-        onClose={onDismiss}
+        onClose={onDismiss ? dismissal.requestClose : undefined}
+        dismissMode="form"
+        interceptDismiss={isDirty}
+        swipeDisabled={!onDismiss || dismissal.swipeDisabled}
         className="relative z-10 bg-[#0B3343] border border-white/10 rounded-t-2xl sm:rounded-2xl w-full max-w-md shadow-2xl flex flex-col gap-4 text-white overflow-hidden"
         style={{
           maxHeight: 'min(92vh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))',
@@ -231,7 +249,7 @@ export function CompleteRequirementsSheet({
             {onDismiss && (
               <button
                 type="button"
-                onClick={onDismiss}
+                onClick={dismissal.requestClose}
                 className="h-9 w-9 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white shrink-0"
                 aria-label="Close"
               >
@@ -350,6 +368,7 @@ export function CompleteRequirementsSheet({
           </div>
         </div>
       </SwipeableSheet>
+      <UnsavedChangesDialog {...dismissal.unsavedDialogProps} />
     </div>,
     document.body,
   );
