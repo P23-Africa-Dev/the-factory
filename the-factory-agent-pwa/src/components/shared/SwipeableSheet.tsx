@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { motion, type HTMLMotionProps } from 'framer-motion';
+import type { ModalDismissalMode } from './useModalDismissal';
 
 const INTERACTIVE_SELECTOR =
   'input, textarea, select, option, [contenteditable="true"], [data-no-swipe]';
@@ -26,10 +27,18 @@ function findScrollableAncestor(
 }
 
 export interface SwipeToDismissOptions {
-  /** Disable swipe-down (e.g. while submitting). */
+  /** Disable swipe-down (e.g. while submitting or in confirmation mode). */
   disabled?: boolean;
   /** Minimum downward distance in px to dismiss (default 88). */
   threshold?: number;
+  /** Dismissal policy mode. In `confirmation` mode swipe is disabled. */
+  dismissMode?: ModalDismissalMode;
+  /**
+   * When true (in `form` mode), swiping past threshold snaps the sheet back to rest
+   * and invokes `onClose` (which opens the unsaved-changes confirmation) instead of
+   * sliding the sheet off-screen.
+   */
+  interceptDismiss?: boolean;
 }
 
 /**
@@ -46,14 +55,25 @@ export function useSwipeToDismiss<T extends HTMLElement = HTMLDivElement>(
   onClose?: () => void,
   options: SwipeToDismissOptions = {},
 ) {
-  const { disabled = false, threshold = 88 } = options;
+  const {
+    disabled = false,
+    threshold = 88,
+    dismissMode = 'standard',
+    interceptDismiss = false,
+  } = options;
+  const effectiveDisabled = disabled || dismissMode === 'confirmation';
   const sheetRef = useRef<T | null>(null);
   const onCloseRef = useRef(onClose);
+  const interceptRef = useRef(interceptDismiss);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    interceptRef.current = interceptDismiss;
+  }, [interceptDismiss]);
 
   useEffect(() => {
     return () => {
@@ -117,6 +137,12 @@ export function useSwipeToDismiss<T extends HTMLElement = HTMLDivElement>(
 
       const shouldDismiss = offset > threshold || (offset > 36 && velocity > 0.45);
       if (shouldDismiss && onCloseRef.current) {
+        if (interceptRef.current) {
+          // Dirty form: snap the sheet cleanly back while triggering the unsaved-changes confirmation.
+          resetVisual(el, true);
+          onCloseRef.current();
+          return;
+        }
         if (el) {
           el.style.transition = 'translate 180ms cubic-bezier(0.32, 0.72, 0, 1)';
           el.style.translate = '0px 100%';
@@ -138,7 +164,7 @@ export function useSwipeToDismiss<T extends HTMLElement = HTMLDivElement>(
 
   const onTouchStart = useCallback(
     (e: React.TouchEvent<T>) => {
-      if (disabled || !onCloseRef.current || e.touches.length !== 1) return;
+      if (effectiveDisabled || !onCloseRef.current || e.touches.length !== 1) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest(INTERACTIVE_SELECTOR)) return;
 
@@ -158,7 +184,7 @@ export function useSwipeToDismiss<T extends HTMLElement = HTMLDivElement>(
         scrollable,
       };
     },
-    [disabled],
+    [effectiveDisabled],
   );
 
   const onTouchMove = useCallback((e: React.TouchEvent<T>) => {
@@ -216,7 +242,7 @@ export function useSwipeToDismiss<T extends HTMLElement = HTMLDivElement>(
   // Allow mouse drag-down from the top header/handle area (top 64px) for desktop testing.
   const onMouseDown = useCallback(
     (e: React.MouseEvent<T>) => {
-      if (disabled || !onCloseRef.current || e.button !== 0) return;
+      if (effectiveDisabled || !onCloseRef.current || e.button !== 0) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest(`${INTERACTIVE_SELECTOR}, button, a`)) return;
 
@@ -259,11 +285,15 @@ export function useSwipeToDismiss<T extends HTMLElement = HTMLDivElement>(
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
     },
-    [disabled, finishGesture],
+    [effectiveDisabled, finishGesture],
   );
 
+  const setSheetEl = useCallback((el: T | null) => {
+    sheetRef.current = el;
+  }, []);
+
   return {
-    ref: sheetRef,
+    setSheetEl,
     onTouchStart,
     onTouchMove,
     onTouchEnd,
@@ -276,6 +306,8 @@ export interface SwipeableSheetProps extends React.HTMLAttributes<HTMLDivElement
   onClose?: () => void;
   swipeDisabled?: boolean;
   swipeThreshold?: number;
+  dismissMode?: ModalDismissalMode;
+  interceptDismiss?: boolean;
 }
 
 /** Drop-in `<div>` replacement for bottom sheets/pop-ups with swipe-down to dismiss. */
@@ -283,6 +315,8 @@ export function SwipeableSheet({
   onClose,
   swipeDisabled,
   swipeThreshold,
+  dismissMode,
+  interceptDismiss,
   onTouchStart,
   onTouchMove,
   onTouchEnd,
@@ -291,33 +325,42 @@ export function SwipeableSheet({
   children,
   ...rest
 }: SwipeableSheetProps) {
-  const swipe = useSwipeToDismiss<HTMLDivElement>(onClose, {
+  const {
+    setSheetEl,
+    onTouchStart: swipeTouchStart,
+    onTouchMove: swipeTouchMove,
+    onTouchEnd: swipeTouchEnd,
+    onTouchCancel: swipeTouchCancel,
+    onMouseDown: swipeMouseDown,
+  } = useSwipeToDismiss<HTMLDivElement>(onClose, {
     disabled: swipeDisabled,
     threshold: swipeThreshold,
+    dismissMode,
+    interceptDismiss,
   });
 
   return (
     <div
       {...rest}
-      ref={swipe.ref}
+      ref={setSheetEl}
       onTouchStart={(e) => {
-        swipe.onTouchStart(e);
+        swipeTouchStart(e);
         onTouchStart?.(e);
       }}
       onTouchMove={(e) => {
-        swipe.onTouchMove(e);
+        swipeTouchMove(e);
         onTouchMove?.(e);
       }}
       onTouchEnd={(e) => {
-        swipe.onTouchEnd();
+        swipeTouchEnd();
         onTouchEnd?.(e);
       }}
       onTouchCancel={(e) => {
-        swipe.onTouchCancel();
+        swipeTouchCancel();
         onTouchCancel?.(e);
       }}
       onMouseDown={(e) => {
-        swipe.onMouseDown(e);
+        swipeMouseDown(e);
         onMouseDown?.(e);
       }}
     >
@@ -330,6 +373,8 @@ export interface SwipeableMotionSheetProps extends HTMLMotionProps<'div'> {
   onClose?: () => void;
   swipeDisabled?: boolean;
   swipeThreshold?: number;
+  dismissMode?: ModalDismissalMode;
+  interceptDismiss?: boolean;
 }
 
 /** Drop-in `<motion.div>` replacement for bottom sheets/pop-ups with swipe-down to dismiss. */
@@ -337,6 +382,8 @@ export function SwipeableMotionSheet({
   onClose,
   swipeDisabled,
   swipeThreshold,
+  dismissMode,
+  interceptDismiss,
   onTouchStart,
   onTouchMove,
   onTouchEnd,
@@ -345,33 +392,42 @@ export function SwipeableMotionSheet({
   children,
   ...rest
 }: SwipeableMotionSheetProps) {
-  const swipe = useSwipeToDismiss<HTMLDivElement>(onClose, {
+  const {
+    setSheetEl,
+    onTouchStart: swipeTouchStart,
+    onTouchMove: swipeTouchMove,
+    onTouchEnd: swipeTouchEnd,
+    onTouchCancel: swipeTouchCancel,
+    onMouseDown: swipeMouseDown,
+  } = useSwipeToDismiss<HTMLDivElement>(onClose, {
     disabled: swipeDisabled,
     threshold: swipeThreshold,
+    dismissMode,
+    interceptDismiss,
   });
 
   return (
     <motion.div
       {...rest}
-      ref={swipe.ref}
+      ref={setSheetEl}
       onTouchStart={(e) => {
-        swipe.onTouchStart(e);
+        swipeTouchStart(e);
         onTouchStart?.(e);
       }}
       onTouchMove={(e) => {
-        swipe.onTouchMove(e);
+        swipeTouchMove(e);
         onTouchMove?.(e);
       }}
       onTouchEnd={(e) => {
-        swipe.onTouchEnd();
+        swipeTouchEnd();
         onTouchEnd?.(e);
       }}
       onTouchCancel={(e) => {
-        swipe.onTouchCancel();
+        swipeTouchCancel();
         onTouchCancel?.(e);
       }}
       onMouseDown={(e) => {
-        swipe.onMouseDown(e);
+        swipeMouseDown(e);
         onMouseDown?.(e);
       }}
     >

@@ -2,6 +2,8 @@
 
 import { ChecklistDraftFields, type ChecklistStep } from './ProjectChecklist';
 import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
@@ -219,6 +221,8 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
     setAddress('');
     setCoords(null);
     setPriority('medium');
+    setDueDate('');
+    setActionInput('');
     setRequiredActions([]);
     setSubtasks([]);
     setVisitVerification(false);
@@ -226,16 +230,44 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
     setObserverIds([]);
   };
 
+  const isDirty =
+    title !== '' ||
+    type !== '' ||
+    description !== '' ||
+    locationName !== '' ||
+    address !== '' ||
+    coords !== null ||
+    priority !== 'medium' ||
+    dueDate !== '' ||
+    actionInput !== '' ||
+    requiredActions.length > 0 ||
+    subtasks.length > 0 ||
+    visitVerification !== false ||
+    minPhotos !== 0 ||
+    observerIds.length > 0;
+
+  const dismissal = useModalDismissal({
+    open: isOpen,
+    mode: 'form',
+    isDirty,
+    isSubmitting: isPending,
+    onClose,
+    onDiscard: handleReset,
+  });
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={dismissal.handleBackdropClick} />
 
       {/* Modal Sheet */}
       <SwipeableMotionSheet
-        onClose={onClose}
+        onClose={dismissal.requestClose}
+        dismissMode="form"
+        interceptDismiss={isDirty}
+        swipeDisabled={dismissal.swipeDisabled}
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         className="relative w-full max-w-lg bg-[#0B1E26]/95 border border-white/10 rounded-t-[24px] sm:rounded-[24px] p-6 max-h-[85vh] sm:max-h-[90vh] flex flex-col text-white z-10 overflow-hidden shadow-2xl"
@@ -249,7 +281,8 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            aria-label="Close"
+            onClick={dismissal.requestClose}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
           >
             <X size={18} />
@@ -517,6 +550,7 @@ export function CreateTaskModal({ isOpen, onClose }: CreateTaskModalProps) {
           </div>
         </form>
       </SwipeableMotionSheet>
+      <UnsavedChangesDialog {...dismissal.unsavedDialogProps} />
     </div>
   );
 }

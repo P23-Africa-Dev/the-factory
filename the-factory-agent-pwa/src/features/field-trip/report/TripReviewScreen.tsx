@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowLeft, Check, ChevronRight, CircleDashed, Loader2, M
 import { toast } from '@/lib/toast';
 import { flattenApiError } from '@/lib/api/errors';
 import { useBottomNavVisibility } from '@/components/shared/BottomNavVisibility';
+import { useNotificationBackHandler } from '@/features/notifications';
 import { OverlayPortal } from '@/components/shared/OverlayPortal';
 import { formatDistance, plural } from '../format';
 import { TripRouteMap } from '../components/TripRouteMap';
@@ -120,6 +121,7 @@ export function TripReviewScreen({
   journeyHref: string;
 }) {
   const router = useRouter();
+  const handleNotificationBack = useNotificationBackHandler();
   const report = useTripReport(tripId);
   const submit = useSubmitReport(tripId);
   const deleteStop = useDeleteStop(tripId);
@@ -172,7 +174,7 @@ export function TripReviewScreen({
   return (
     <main className="min-h-screen bg-[#0A1D25] pb-[calc(env(safe-area-inset-bottom)+150px)] text-white">
       <header className="sticky top-0 z-10 flex items-center gap-2 bg-[#0A1D25]/95 px-3 pb-2 pt-[calc(env(safe-area-inset-top,0px)+24px)] backdrop-blur">
-        <button type="button" onClick={() => router.push(homePath)} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10">
+        <button type="button" onClick={() => { if (!handleNotificationBack()) router.push(homePath); }} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10">
           <ArrowLeft size={20} />
         </button>
         <div className="min-w-0">

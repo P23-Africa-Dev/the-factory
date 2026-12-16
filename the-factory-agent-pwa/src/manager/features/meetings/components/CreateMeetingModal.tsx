@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 import { MeetingForm } from './MeetingForm';
 import { CalendarStatusNotice } from './CalendarStatusNotice';
 import { useCreateMeeting, useCalendarStatus } from '../queries';
@@ -79,6 +81,19 @@ export function CreateMeetingModal({
   const { data: calendarStatus } = useCalendarStatus();
   const { mutateAsync: createMeeting, isPending } = useCreateMeeting();
   const [serverErrors, setServerErrors] = useState<Record<string, string[]> | undefined>();
+  const [isDirty, setIsDirty] = useState(false);
+
+  const dismissal = useModalDismissal({
+    open,
+    mode: 'form',
+    isDirty,
+    isSubmitting: isPending,
+    onClose: () => {
+      setIsDirty(false);
+      onClose();
+    },
+    onDiscard: () => setIsDirty(false),
+  });
 
   const formKey = useMemo(
     () => (open ? `meeting-${defaultDate?.toISOString() ?? 'new'}` : 'closed'),
@@ -95,8 +110,9 @@ export function CreateMeetingModal({
     try {
       const { meetingId } = await submitMeetingValues(values, createMeeting);
       toast.success('Meeting scheduled');
+      setIsDirty(false);
       onCreated?.(meetingId);
-      onClose();
+      dismissal.forceClose();
     } catch (err: unknown) {
       if (
         typeof err === 'object' &&
@@ -118,9 +134,12 @@ export function CreateMeetingModal({
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/50 font-sans">
-          <div className="absolute inset-0 z-0" onClick={!isPending ? onClose : undefined} />
+          <div className="absolute inset-0 z-0" onClick={dismissal.handleBackdropClick} />
           <SwipeableMotionSheet
-            onClose={!isPending ? onClose : undefined}
+            onClose={dismissal.requestClose}
+            dismissMode="form"
+            interceptDismiss={isDirty}
+            swipeDisabled={dismissal.swipeDisabled}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -131,7 +150,7 @@ export function CreateMeetingModal({
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 flex-shrink-0">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={dismissal.requestClose}
                 disabled={isPending}
                 className="text-sm font-semibold text-[#75ADAF] disabled:opacity-50"
               >
@@ -152,10 +171,12 @@ export function CreateMeetingModal({
                   isSubmitting={isPending}
                   submitLabel="Create Meeting"
                   serverErrors={serverErrors}
+                  onDirtyChange={setIsDirty}
                 />
               )}
             </div>
           </SwipeableMotionSheet>
+          <UnsavedChangesDialog {...dismissal.unsavedDialogProps} />
         </div>
       )}
     </AnimatePresence>

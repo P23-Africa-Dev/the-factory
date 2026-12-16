@@ -12,6 +12,7 @@ import {
   useUpdateFieldActivitySettings,
 } from '@/manager/features/field-activity';
 import { toast } from '@/lib/toast';
+import { useNotificationBackHandler } from '@/manager/features/notifications';
 import { showApiErrorToast } from '@/lib/api/errors';
 
 function formatKm(meters: number): string {
@@ -22,6 +23,7 @@ function formatKm(meters: number): string {
 
 export default function ManagerFieldActivityPage(): React.ReactElement {
   const router = useRouter();
+  const handleNotificationBack = useNotificationBackHandler();
   const { data: liveData } = useFieldActivityLive();
   const { data: analytics } = useFieldActivityAnalytics();
   const { data: settings } = useFieldActivitySettings();
@@ -46,7 +48,7 @@ export default function ManagerFieldActivityPage(): React.ReactElement {
       <header className="px-4 sm:px-5 mb-4">
         <div className="flex items-center gap-2 mb-2 text-[#75ADAF]">
           <ArrowLeft size={16} />
-          <Link href="/manager" className="text-xs font-bold uppercase tracking-wider">
+          <Link href="/manager" onClick={handleNotificationBack} className="text-xs font-bold uppercase tracking-wider">
             Back to Dashboard
           </Link>
         </div>

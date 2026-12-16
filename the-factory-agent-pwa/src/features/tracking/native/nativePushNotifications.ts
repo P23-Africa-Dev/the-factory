@@ -9,11 +9,10 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications, type Token, type ActionPerformed, type PushNotificationSchema } from '@capacitor/push-notifications';
 import { client } from '@/lib/api/client';
 import {
-  openNotificationTarget,
   resolveNotificationTargetFromPayload,
   type NotificationClickPayload,
 } from '@/lib/notifications/notificationTarget';
-import { markNotificationOpened } from '@/lib/notifications/openNotification';
+import { openNotificationPayload } from '@/lib/notifications/openNotification';
 import { isNativeAndroid } from './capacitorPlatform';
 import { ensureNativeLocalNotificationPermission, notifyNative } from './nativeLocalNotifications';
 
@@ -109,9 +108,7 @@ function attachListeners(): void {
   void PushNotifications.addListener('pushNotificationActionPerformed', (event: ActionPerformed) => {
     try {
       const payload = clickPayloadFrom(event.notification.data as Record<string, unknown> | undefined);
-      const target = resolveNotificationTargetFromPayload(payload);
-      markNotificationOpened(payload.notification_id);
-      openNotificationTarget(target);
+      openNotificationPayload(payload);
     } catch {
       // ignore navigation failures
     }

@@ -561,13 +561,14 @@ export default function AiAssistantPage() {
 
       {/* Confirm modal — also in a portal for the same reason */}
       {confirmTarget && createPortal(
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div
-            onClick={() => !isClearing && setConfirmTarget(null)}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer"
-          />
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="agent-clear-chat-title"
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
           <div className="relative bg-[#0B1E26] border border-white/10 rounded-2xl w-full max-w-xs p-6 shadow-2xl z-10 flex flex-col gap-4 font-sans text-center">
-            <h3 className="font-bold text-lg text-white">
+            <h3 id="agent-clear-chat-title" className="font-bold text-lg text-white">
               {confirmTarget === 'current' ? 'Clear conversation' : 'Clear all conversations'}
             </h3>
             <p className="text-xs text-white/50 leading-relaxed">

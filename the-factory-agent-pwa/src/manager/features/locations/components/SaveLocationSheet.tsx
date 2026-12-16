@@ -5,6 +5,8 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { SwipeableSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 import { SAVED_LOCATION_TYPES } from '@/lib/map/locationTypes';
 import { useCrmLabels } from '@/manager/features/crm';
 import { PlaceAutocompleteField } from './PlaceAutocompleteField';
@@ -62,6 +64,24 @@ export function SaveLocationSheet({
     setPreviousAddress(initialAddress);
     if (initialAddress) setAddress(initialAddress);
   }
+
+  const isDirty =
+    name !== (initialName ?? '') ||
+    type !== 'office' ||
+    description !== '' ||
+    address !== (initialAddress ?? '') ||
+    contactNumber !== '' ||
+    email !== '' ||
+    pickedCoords !== null ||
+    crmStatus !== defaultCrmStatus;
+
+  const dismissal = useModalDismissal({
+    open: visible,
+    mode: 'form',
+    isDirty,
+    isSubmitting,
+    onClose,
+  });
 
   if (!visible || !mounted) return null;
 
@@ -130,14 +150,14 @@ export function SaveLocationSheet({
 
   return createPortal(
     <div className="fixed inset-0 z-[60000] flex items-end justify-center font-sans">
-      <div className="absolute inset-0 bg-[#051014]/70" onClick={onClose} />
-      <SwipeableSheet onClose={onClose} className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
+      <div className="absolute inset-0 bg-[#051014]/70" onClick={dismissal.handleBackdropClick} />
+      <SwipeableSheet onClose={dismissal.requestClose} dismissMode="form" interceptDismiss={isDirty} swipeDisabled={dismissal.swipeDisabled} className="relative z-10 w-full max-w-md bg-[#0B3343] rounded-t-3xl border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
         <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mt-3" />
         <div className="sticky top-0 bg-[#0B3343] px-5 pt-5 pb-3 flex items-center justify-between border-b border-white/10">
           <h3 className="font-bold text-lg text-white">Save place</h3>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismissal.requestClose}
             className="text-gray-300 hover:text-white"
             aria-label="Close"
           >
@@ -295,6 +315,7 @@ export function SaveLocationSheet({
           </div>
         </div>
       </SwipeableSheet>
+      <UnsavedChangesDialog {...dismissal.unsavedDialogProps} />
     </div>,
     document.body
   );

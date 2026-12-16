@@ -48,18 +48,14 @@ const PileInboxSheet = dynamic(
   () => import('@/features/field-activity/components/PileInbox').then((m) => m.PileInboxSheet),
   { ssr: false },
 );
-const NotificationPanel = dynamic(
-  () => import('@/features/notifications/components/NotificationPanel').then((m) => m.NotificationPanel),
-  { ssr: false },
-);
-import { useNotificationDrawerState } from '@/features/notifications';
+import { useNotificationDrawer } from '@/features/notifications';
 
 export default function AgentDashboardPage() {
   const router = useRouter();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const { isOpen: isNotificationOpen, openDrawer: openNotifications, closeDrawer: closeNotifications } = useNotificationDrawerState();
+  const { openDrawer: openNotifications } = useNotificationDrawer();
   const [locationQuery, setLocationQuery] = useState('');
   const [locationResults, setLocationResults] = useState<
     Array<{
@@ -842,10 +838,6 @@ export default function AgentDashboardPage() {
         </div>
       </div>
 
-      {isNotificationOpen ? (
-        <NotificationPanel open onClose={closeNotifications} />
-      ) : null}
-
       {isAddLeadOpen ? (
         <AddLeadModal visible onClose={() => setIsAddLeadOpen(false)} />
       ) : null}
@@ -870,10 +862,14 @@ export default function AgentDashboardPage() {
 
       {/* Logout modal */}
       {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div onClick={() => !isLoggingOut && setIsLogoutModalOpen(false)} className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" />
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="agent-logout-title"
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
           <div className="relative bg-[#0B1E26] border border-white/10 rounded-2xl w-full max-w-xs p-6 shadow-2xl z-10 flex flex-col gap-4 font-sans text-center">
-            <h3 className="font-bold text-lg text-white">Log Out</h3>
+            <h3 id="agent-logout-title" className="font-bold text-lg text-white">Log Out</h3>
             <p className="text-xs text-white/50 leading-relaxed">
               Are you sure you want to log out of your account?
             </p>

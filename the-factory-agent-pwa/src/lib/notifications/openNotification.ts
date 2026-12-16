@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { notificationsApi } from '@/features/notifications/api';
+import { saveNotificationReturn } from '@/features/notifications/notificationReturnStore';
 import { notificationKeys } from '@/features/notifications/queryKeys';
 import { queryClient } from '@/lib/queryClient';
 import { getActiveCompanyId } from '@/lib/storage/stores';
@@ -32,6 +33,9 @@ export function markNotificationOpened(notificationId: unknown): void {
 export function openNotificationPayload(payload: NotificationClickPayload): string {
   const target = resolveNotificationTargetFromPayload(payload);
   markNotificationOpened(payload.notification_id);
+  if (typeof window !== 'undefined') {
+    saveNotificationReturn(window.location.pathname, target);
+  }
   openNotificationTarget(target);
   return target;
 }

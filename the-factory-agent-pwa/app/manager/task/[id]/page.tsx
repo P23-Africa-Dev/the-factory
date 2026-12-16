@@ -2,6 +2,8 @@
 
 import { ProjectChecklist, useChecklistTasks } from '@/features/tasks/components/ProjectChecklist';
 import { SwipeableMotionSheet } from '@/components/shared/SwipeableSheet';
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog';
+import { useModalDismissal } from '@/components/shared/useModalDismissal';
 import React, { useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -116,6 +118,17 @@ export default function ManagerTaskDetailScreen() {
       toast.error('Could not delete task');
     }
   }, [task, deleteTaskMutation, router]);
+
+  const initialAssignedAgentId = task?.assignedAgentId ? String(task.assignedAgentId) : '';
+  const isReassignDirty = Boolean(reassignOpen && selectedAgentId !== initialAssignedAgentId);
+  const reassignDismissal = useModalDismissal({
+    open: reassignOpen,
+    mode: 'form',
+    isDirty: isReassignDirty,
+    isSubmitting: assignTaskMutation.isPending,
+    onClose: () => setReassignOpen(false),
+    onDiscard: () => setSelectedAgentId(initialAssignedAgentId),
+  });
 
   if (isLoading) {
     return (
@@ -422,9 +435,12 @@ export default function ManagerTaskDetailScreen() {
       <AnimatePresence>
         {reassignOpen && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 px-5">
-            <div className="absolute inset-0" onClick={() => setReassignOpen(false)} />
+            <div className="absolute inset-0" onClick={reassignDismissal.handleBackdropClick} />
             <SwipeableMotionSheet
-              onClose={() => setReassignOpen(false)}
+              onClose={reassignDismissal.requestClose}
+              dismissMode="form"
+              interceptDismiss={isReassignDirty}
+              swipeDisabled={reassignDismissal.swipeDisabled}
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
@@ -451,7 +467,7 @@ export default function ManagerTaskDetailScreen() {
               <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setReassignOpen(false)}
+                  onClick={reassignDismissal.requestClose}
                   className="flex-1 h-11 rounded-xl bg-white/10 text-white text-xs font-bold"
                 >
                   Cancel
@@ -469,6 +485,7 @@ export default function ManagerTaskDetailScreen() {
           </div>
         )}
       </AnimatePresence>
+      <UnsavedChangesDialog {...reassignDismissal.unsavedDialogProps} />
 
       {/* ─── Full-screen Proof Photo Lightbox ─── */}
       <AnimatePresence>

@@ -19,11 +19,13 @@ import {
 } from '@/manager/features/workforce/api';
 import { useGeneratePayrollSummaryMutation } from '@/manager/features/attendance';
 import { useManagerPermissions } from '@/features/auth';
+import { useNotificationBackHandler } from '@/manager/features/notifications';
 import { toast } from '@/lib/toast';
 import { showApiErrorToast } from '@/lib/api/errors';
 
 export default function ManagerPayrollPage() {
   const { canApprovePayroll } = useManagerPermissions();
+  const handleNotificationBack = useNotificationBackHandler();
 
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     new Date().toISOString().slice(0, 7),
@@ -67,7 +69,7 @@ export default function ManagerPayrollPage() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2 text-[#75ADAF]">
             <ArrowLeft size={16} />
-            <Link href="/manager/workforce" className="text-xs font-bold uppercase tracking-wider">
+            <Link href="/manager/workforce" onClick={handleNotificationBack} className="text-xs font-bold uppercase tracking-wider">
               Back to Workforce
             </Link>
           </div>

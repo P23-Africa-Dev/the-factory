@@ -6,6 +6,7 @@ import { formatDistance, plural } from '../format';
 import { journeySubtitle, journeyTitle, type JourneyDetailDto } from '../journeyDetail';
 import { TripRouteMap } from './TripRouteMap';
 import { readSession } from '@/session/sessionStore';
+import { useNotificationBackHandler } from '@/features/notifications';
 import { AttachmentPicker } from '../report/AttachmentPicker';
 import { TripSummaryCard } from '../report/TripSummaryCard';
 import { StopPlaceDetails } from '../report/StopPlaceDetails';
@@ -49,6 +50,7 @@ export function JourneyDetailScreen({
   basePath: string;
   onRetry?: () => void;
 }): React.ReactElement {
+  const handleNotificationBack = useNotificationBackHandler();
   const journey = data?.journey;
   const isTrip = journey?.source === 'field_trip';
   const stats = data?.stats ?? {};
@@ -66,7 +68,7 @@ export function JourneyDetailScreen({
   return (
     <main className="min-h-screen bg-[#0A1D25] pb-10 pt-6">
       <header className="mb-4 px-5">
-        <Link href={basePath} className="inline-flex min-h-11 items-center text-xs font-semibold text-[#75ADAF]">
+        <Link href={basePath} onClick={handleNotificationBack} className="inline-flex min-h-11 items-center text-xs font-semibold text-[#75ADAF]">
           ← Journey history
         </Link>
         <h1 className="mt-1 text-xl font-bold text-white">{journeyTitle(journey)}</h1>

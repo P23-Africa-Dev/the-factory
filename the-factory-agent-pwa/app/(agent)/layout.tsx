@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth';
 import { usePushSubscription } from '@/features/notifications/hooks/usePushSubscription';
 import { useDeviceNotificationBridge } from '@/features/notifications/hooks/useDeviceNotificationBridge';
+import { NotificationDrawerProvider } from '@/features/notifications/NotificationDrawerContext';
+import { NotificationPanel } from '@/features/notifications/components/NotificationPanel';
 import { ActiveTrackingProvider, useActiveTracking } from '@/features/tracking/ActiveTrackingProvider';
 import { workspaceLockEvents } from '@/lib/auth/workspaceLockEvents';
 import { ApkUpdateBanner } from '@/components/shared/ApkUpdateBanner';
@@ -122,9 +124,11 @@ function AgentShell({ children }: { children: React.ReactNode }) {
 
   return (
     <BottomNavVisibilityProvider>
-      <div className="flex flex-col flex-1 min-h-screen bg-[#0A1D25] text-white">
-        <AgentShellContent isRestoring={isRestoring}>{children}</AgentShellContent>
-      </div>
+      <NotificationDrawerProvider Panel={NotificationPanel}>
+        <div className="flex flex-col flex-1 min-h-screen bg-[#0A1D25] text-white">
+          <AgentShellContent isRestoring={isRestoring}>{children}</AgentShellContent>
+        </div>
+      </NotificationDrawerProvider>
     </BottomNavVisibilityProvider>
   );
 }

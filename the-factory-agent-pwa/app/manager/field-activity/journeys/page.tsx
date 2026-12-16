@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useMyJourneys, useAgentJourneys } from '@/manager/features/field-activity/queries';
 import { useCrmAssignees } from '@/manager/features/crm';
+import { useNotificationBackHandler } from '@/manager/features/notifications';
 import { useAuth } from '@/features/auth';
 
 type PresetType = 'today' | 'this_week' | 'last_week' | 'last_30_days' | 'last_90_days';
@@ -73,6 +74,7 @@ function getPresetDates(preset: PresetType): { from: string; to: string } {
 }
 
 function JourneyHistoryContent(): React.ReactElement {
+  const handleNotificationBack = useNotificationBackHandler();
   const searchParams = useSearchParams();
   const userIdParam = searchParams.get('userId');
 
@@ -138,7 +140,7 @@ function JourneyHistoryContent(): React.ReactElement {
       <header className="px-5 mb-4">
         <div className="flex items-center gap-2 mb-2 text-[#75ADAF] hover:text-white transition-colors">
           <ArrowLeft size={16} />
-          <Link href="/manager/field-activity" className="text-xs font-bold uppercase tracking-wider">
+          <Link href="/manager/field-activity" onClick={handleNotificationBack} className="text-xs font-bold uppercase tracking-wider">
             Back to Field Activity
           </Link>
         </div>
