@@ -48,18 +48,14 @@ const PileInboxSheet = dynamic(
   () => import('@/features/field-activity/components/PileInbox').then((m) => m.PileInboxSheet),
   { ssr: false },
 );
-const NotificationPanel = dynamic(
-  () => import('@/features/notifications/components/NotificationPanel').then((m) => m.NotificationPanel),
-  { ssr: false },
-);
-import { useNotificationDrawerState } from '@/features/notifications';
+import { useNotificationDrawer } from '@/features/notifications';
 
 export default function AgentDashboardPage() {
   const router = useRouter();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const { isOpen: isNotificationOpen, openDrawer: openNotifications, closeDrawer: closeNotifications } = useNotificationDrawerState();
+  const { openDrawer: openNotifications } = useNotificationDrawer();
   const [locationQuery, setLocationQuery] = useState('');
   const [locationResults, setLocationResults] = useState<
     Array<{
@@ -841,10 +837,6 @@ export default function AgentDashboardPage() {
           </div>
         </div>
       </div>
-
-      {isNotificationOpen ? (
-        <NotificationPanel open onClose={closeNotifications} />
-      ) : null}
 
       {isAddLeadOpen ? (
         <AddLeadModal visible onClose={() => setIsAddLeadOpen(false)} />
