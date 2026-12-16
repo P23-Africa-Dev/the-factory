@@ -308,11 +308,59 @@
             @if (!$isInternal && $company && $billingSummary)
                 <div class="metric-card p-4 mb-3">
                     <div class="section-label"><i class="bi bi-credit-card"></i>Billing</div>
+                    @php
+                        $billingStatus = $billingSummary['status'];
+                        $statusKey = $billingStatus['subscription_status'];
+                        $statusColor = match ($statusKey) {
+                            'active' => '#059669',
+                            'grace', 'past_due' => '#d97706',
+                            'suspended' => '#dc2626',
+                            default => 'var(--text-secondary)',
+                        };
+                        $fmtDate = static fn (?string $iso) => $iso ? \Carbon\Carbon::parse($iso)->format('M j, Y') : '—';
+                    @endphp
                     <div class="detail-row">
                         <div class="detail-label">Status</div>
-                        <div class="detail-value">
-                            {{ ucfirst(str_replace('_', ' ', $billingSummary['status']['subscription_status'])) }}</div>
+                        <div class="detail-value" style="color:{{ $statusColor }};font-weight:600">
+                            {{ ucfirst(str_replace('_', ' ', $statusKey)) }}
+                            @if ($billingStatus['is_overdue'] ?? false)
+                                · Overdue
+                            @endif
+                            @if ($billingStatus['is_demo'] ?? false)
+                                · Demo
+                            @endif
+                        </div>
                     </div>
+                    <div class="detail-row">
+                        <div class="detail-label">Period</div>
+                        <div class="detail-value">
+                            {{ $fmtDate($billingStatus['current_period_start']) }} to {{ $fmtDate($billingStatus['current_period_end']) }}
+                        </div>
+                    </div>
+                    @if (in_array($statusKey, ['grace', 'past_due', 'suspended'], true) && $billingStatus['grace_ends_at'])
+                        <div class="detail-row">
+                            <div class="detail-label">{{ $statusKey === 'suspended' ? 'Grace ended' : 'Grace ends' }}</div>
+                            <div class="detail-value">{{ $fmtDate($billingStatus['grace_ends_at']) }}</div>
+                        </div>
+                    @endif
+                    <div class="detail-row">
+                        <div class="detail-label">Renewal</div>
+                        <div class="detail-value">{{ ($billingStatus['auto_renews'] ?? false) ? 'Stripe auto renew' : 'Manual (offline or payment link)' }}</div>
+                    </div>
+                    @if (! empty($billingStatus['payment_support_request']))
+                        <a href="{{ route('admin.billing.support-requests.show', $billingStatus['payment_support_request']['id']) }}"
+                            class="alert alert-info d-block mt-2 mb-0 text-decoration-none" style="font-size:.75rem">
+                            <i class="bi bi-life-preserver me-1"></i>
+                            Payment help requested
+                            {{ \Carbon\Carbon::parse($billingStatus['payment_support_request']['created_at'])->format('M j') }}.
+                            Open the request to follow up.
+                        </a>
+                    @endif
+                    @unless ($billingStatus['billing_enforced'])
+                        <div class="alert alert-warning mt-2 mb-0" style="font-size:.75rem">
+                            Billing enforcement is off. Status still follows the dates, but the user keeps full access and sees no renewal prompts until it is turned on.
+                        </div>
+                    @endunless
                     <div class="detail-row">
                         <div class="detail-label">Plan</div>
                         <div class="detail-value">{{ $billingSummary['status']['plan_key'] ?? '—' }}</div>
@@ -345,7 +393,7 @@
                     <div class="mt-3 p-2 rounded" style="background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2)">
                         <div class="small fw-semibold mb-1" style="font-size:.78rem">Update plan (offline)</div>
                         <p style="font-size:.72rem;color:var(--text-muted)" class="mb-2">
-                            Use for locked or offline paid accounts that cannot self upgrade. Sets subscription active with seat limit from the plan.
+                            Use to record a payment made outside the app. Sets the plan and seat limit, and the period runs one interval from the payment start date. A start date far enough back makes the account overdue (grace) or suspended straight away.
                         </p>
                         <form method="POST" action="{{ route('admin.billing.companies.offline-plan.update', $company) }}" class="d-grid gap-2">
                             @csrf
@@ -407,7 +455,7 @@
                         </button>
                     </form>
                     <p style="font-size:.72rem;color:var(--text-muted)" class="mt-2 mb-0">
-                        Locked plans (assigned by admin) cannot self upgrade in the app. Use Update offline plan or a payment link above.
+                        The assigned plan is the default the owner sees when renewing. Owners and admins can still upgrade, downgrade or switch between monthly and annual in the app.
                     </p>
                 </div>
             @endif

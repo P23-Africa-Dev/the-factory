@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Enums\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Billing\BillingEnforcementSettingService;
+use App\Services\Billing\SubscriptionStateReconciler;
 use App\Services\Company\CompanyContextService;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ class EnsureCompanyHasActiveSubscription
     public function __construct(
         private readonly CompanyContextService $companyContext,
         private readonly BillingEnforcementSettingService $billingEnforcement,
+        private readonly SubscriptionStateReconciler $reconciler,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -40,9 +42,10 @@ class EnsureCompanyHasActiveSubscription
             return $next($request);
         }
 
-        if ($user->internal_role !== null) {
-            return $next($request);
-        }
+        // Note: `internal_role` is set on every agent, supervisor and admin a
+        // company creates (it is not a Factory23 staff flag), so it must not
+        // skip this check. Factory23 staff use the separate admin guard, and
+        // support sessions are let through above.
 
         if ($this->isExempt($request)) {
             return $next($request);
@@ -54,11 +57,25 @@ class EnsureCompanyHasActiveSubscription
             return $next($request);
         }
 
+        // Apply any period or grace expiry right now rather than waiting for
+        // the nightly billing job, so access matches the dates immediately.
+        try {
+            $this->reconciler->reconcile($company);
+        } catch (\Throwable) {
+            // Fall through: the date aware access check below still applies.
+        }
+
         if ($company->hasEffectiveSubscriptionAccess()) {
             return $next($request);
         }
 
         $status = $company->subscriptionStatusEnum();
+
+        // Supervisors, members and agents are not told about billing. They get
+        // a neutral notice and the names of the people who can restore access.
+        if (! $company->isBillingManager($user)) {
+            return self::workspacePausedResponse($company->name, $company->workspaceContacts());
+        }
 
         $code = match ($status) {
             SubscriptionStatus::SUSPENDED => 'subscription_suspended',
@@ -69,7 +86,7 @@ class EnsureCompanyHasActiveSubscription
 
         $message = match ($status) {
             SubscriptionStatus::SUSPENDED => 'Your subscription has expired. Please renew to restore access to your dashboard.',
-            SubscriptionStatus::GRACE => 'Your subscription requires renewal to keep dashboard access.',
+            SubscriptionStatus::GRACE => 'Your grace period has ended. Please renew to restore access to your dashboard.',
             SubscriptionStatus::PAST_DUE => 'Your last payment failed. Please update your billing to restore dashboard access.',
             default => 'A subscription is required before you can access the dashboard.',
         };
@@ -119,6 +136,23 @@ class EnsureCompanyHasActiveSubscription
         $companyId = $request->header('X-Company-Id') ?? $request->input('company_id');
 
         return $companyId !== null ? (int) $companyId : null;
+    }
+
+    /**
+     * @param  list<array{name: string, role: string}>  $contacts
+     */
+    public static function workspacePausedResponse(string $companyName, array $contacts): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => "Access to {$companyName} has been paused because of an issue with the workspace account. Contact your workspace owner or admin to restore access.",
+            'data' => [
+                'company_name' => $companyName,
+                'contacts' => $contacts,
+            ],
+            'errors' => null,
+            'code' => 'workspace_paused',
+        ], 402);
     }
 
     public static function blockedResponse(

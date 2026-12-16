@@ -15,12 +15,43 @@ export type BillingPlan = {
   annual_available?: boolean;
 };
 
+export type WorkspaceContact = {
+  name: string;
+  role: string;
+};
+
+export type PaymentSupportReason = "managed_by_factory23" | "card_payment_issue" | "other";
+
+export type PaymentSupportRequestSummary = {
+  id: number;
+  status: string;
+  reason: PaymentSupportReason | string;
+  created_at: string | null;
+};
+
 export type BillingStatus = {
   company_id: number;
   company_name: string;
   public_company_id: string;
   billing_enforced: boolean;
   subscription_status: string;
+  /** Period ended (grace window) or last Stripe payment failed. */
+  is_overdue?: boolean;
+  /** Overdue or suspended: the user should be prompted to renew or fix payment. */
+  renewal_required?: boolean;
+  /** True when a live Stripe subscription renews the plan automatically. */
+  auto_renews?: boolean;
+  /** Whole days until the current period ends (negative once it has ended). */
+  days_until_period_end?: number | null;
+  is_demo?: boolean;
+  /** Nobody in the workspace can use it until someone renews. */
+  workspace_locked?: boolean;
+  /** Open "Need help paying? Contact Factory23" request, if any. */
+  payment_support_request?: PaymentSupportRequestSummary | null;
+  /** Length of the grace window after a plan ends. */
+  grace_period_days?: number;
+  /** Owner and admins (names only), shown to workers on the lock screen. */
+  workspace_contacts?: WorkspaceContact[];
   has_active_subscription: boolean;
   has_paid_subscription: boolean;
   plan_key: string | null;
@@ -121,6 +152,18 @@ export async function changeBillingPlan(payload: {
   return apiRequest<BillingStatus>({
     method: "POST",
     path: "/billing/change-plan",
+    token: authToken(),
+    body: payload,
+  });
+}
+
+export async function requestPaymentSupport(payload: {
+  reason: PaymentSupportReason;
+  message?: string;
+}) {
+  return apiRequest<PaymentSupportRequestSummary & { already_open: boolean }>({
+    method: "POST",
+    path: "/billing/support-request",
     token: authToken(),
     body: payload,
   });

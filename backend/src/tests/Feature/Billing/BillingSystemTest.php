@@ -285,15 +285,15 @@ class BillingSystemTest extends TestCase
             company: $company,
             planKey: 'up_to_5',
             interval: BillingInterval::MONTHLY,
-            periodStart: now()->startOfDay()->setDate(2026, 3, 1),
+            periodStart: now()->startOfDay(),
         );
 
         $company->refresh();
 
         $this->assertSame(SubscriptionStatus::ACTIVE->value, $company->subscription_status);
         $this->assertSame('up_to_5', $company->subscription_plan_key);
-        $this->assertSame('2026-03-01', $company->subscription_current_period_start?->format('Y-m-d'));
-        $this->assertSame('2026-04-01', $company->subscription_current_period_end?->format('Y-m-d'));
+        $this->assertSame(now()->format('Y-m-d'), $company->subscription_current_period_start?->format('Y-m-d'));
+        $this->assertSame(now()->startOfDay()->addMonth()->format('Y-m-d'), $company->subscription_current_period_end?->format('Y-m-d'));
 
         for ($i = 0; $i < 4; $i++) {
             $company->users()->attach(User::factory()->create([
@@ -306,6 +306,257 @@ class BillingSystemTest extends TestCase
 
         $this->expectException(ValidationException::class);
         app(CompanySeatLimitService::class)->assertCanAddMember($company->fresh());
+    }
+
+    public function test_backdated_offline_plan_is_overdue_immediately_without_the_nightly_job(): void
+    {
+        Notification::fake();
+
+        ['company' => $company, 'user' => $user] = $this->createCompanyWithOwner();
+
+        // Monthly period that ended 3 days ago: inside the 7 day grace window.
+        app(CompanySubscriptionService::class)->activateOfflinePayment(
+            company: $company,
+            planKey: 'up_to_5',
+            interval: BillingInterval::MONTHLY,
+            periodStart: now()->subMonth()->subDays(3),
+        );
+
+        $company->refresh();
+        $this->assertSame(SubscriptionStatus::GRACE->value, $company->subscription_status);
+        $this->assertSame(
+            $company->subscription_current_period_end->copy()->addDays(7)->toDateString(),
+            $company->subscription_grace_ends_at?->toDateString(),
+        );
+
+        $token = $this->ownerToken($user);
+
+        $this->withToken($token)->getJson('/api/v1/billing/status')
+            ->assertOk()
+            ->assertJsonPath('data.subscription_status', SubscriptionStatus::GRACE->value)
+            ->assertJsonPath('data.is_overdue', true)
+            ->assertJsonPath('data.renewal_required', true)
+            ->assertJsonPath('data.auto_renews', false);
+
+        $this->withToken($token)->getJson('/api/v1/user/me')
+            ->assertOk()
+            ->assertJsonPath('data.billing.is_overdue', true)
+            ->assertJsonPath('data.billing.has_active_subscription', true);
+
+        // Overdue but still inside grace: the dashboard keeps working.
+        $this->withToken($token)->getJson('/api/v1/dashboard/overview')->assertOk();
+    }
+
+    public function test_backdated_offline_plan_past_grace_is_suspended_and_blocked(): void
+    {
+        Notification::fake();
+
+        ['company' => $company, 'user' => $user] = $this->createCompanyWithOwner();
+
+        app(CompanySubscriptionService::class)->activateOfflinePayment(
+            company: $company,
+            planKey: 'up_to_5',
+            interval: BillingInterval::MONTHLY,
+            periodStart: now()->subMonths(2),
+        );
+
+        $this->assertSame(SubscriptionStatus::SUSPENDED->value, $company->fresh()->subscription_status);
+
+        $this->withToken($this->ownerToken($user))
+            ->getJson('/api/v1/dashboard/overview')
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'subscription_suspended');
+    }
+
+    public function test_ended_period_is_reconciled_on_read_without_the_nightly_job(): void
+    {
+        Notification::fake();
+
+        ['company' => $company, 'user' => $user] = $this->createCompanyWithOwner([
+            'subscription_status' => SubscriptionStatus::ACTIVE->value,
+            'subscription_plan_key' => 'up_to_5',
+            'subscription_current_period_start' => now()->subMonth()->subDay(),
+            'subscription_current_period_end' => now()->subDay(),
+        ]);
+
+        $this->withToken($this->ownerToken($user))->getJson('/api/v1/user/me')
+            ->assertOk()
+            ->assertJsonPath('data.billing.subscription_status', SubscriptionStatus::GRACE->value);
+
+        $this->assertSame(SubscriptionStatus::GRACE->value, $company->fresh()->subscription_status);
+    }
+
+    public function test_renewing_an_overdue_account_restores_active(): void
+    {
+        Notification::fake();
+
+        ['company' => $company, 'user' => $user] = $this->createCompanyWithOwner();
+        $service = app(CompanySubscriptionService::class);
+
+        $service->activateOfflinePayment($company, 'up_to_5', BillingInterval::MONTHLY, now()->subMonth()->subDays(2));
+        $this->assertSame(SubscriptionStatus::GRACE->value, $company->fresh()->subscription_status);
+
+        $service->activateOfflinePayment($company->fresh(), 'up_to_5', BillingInterval::MONTHLY, now());
+
+        $fresh = $company->fresh();
+        $this->assertSame(SubscriptionStatus::ACTIVE->value, $fresh->subscription_status);
+        $this->assertNull($fresh->subscription_grace_ends_at);
+
+        $this->withToken($this->ownerToken($user))->getJson('/api/v1/billing/status')
+            ->assertOk()
+            ->assertJsonPath('data.is_overdue', false)
+            ->assertJsonPath('data.renewal_required', false);
+    }
+
+    public function test_stripe_past_due_gets_a_grace_window_before_blocking(): void
+    {
+        ['company' => $company, 'user' => $user] = $this->createCompanyWithOwner([
+            'subscription_status' => SubscriptionStatus::ACTIVE->value,
+            'subscription_plan_key' => 'up_to_5',
+            'subscription_current_period_end' => now()->addDays(10),
+        ]);
+
+        app(CompanySubscriptionService::class)->syncFromStripeSubscription(
+            $company,
+            \Stripe\Subscription::constructFrom(['id' => 'sub_test', 'status' => 'past_due']),
+        );
+
+        $fresh = $company->fresh();
+        $this->assertSame(SubscriptionStatus::PAST_DUE->value, $fresh->subscription_status);
+        $this->assertNotNull($fresh->subscription_grace_ends_at);
+        $this->assertTrue($fresh->subscription_grace_ends_at->isFuture());
+
+        $this->withToken($this->ownerToken($user))->getJson('/api/v1/dashboard/overview')->assertOk();
+    }
+
+    /**
+     * @return array{company: Company, owner: User, admin: User, supervisor: User, agent: User}
+     */
+    private function lockedWorkspaceWithTeam(array $companyAttributes = []): array
+    {
+        ['company' => $company, 'user' => $owner] = $this->createCompanyWithOwner(array_merge([
+            'subscription_status' => SubscriptionStatus::SUSPENDED->value,
+        ], $companyAttributes));
+        $owner->forceFill(['name' => 'Clark Kent'])->save();
+
+        $members = [];
+        foreach (['admin' => 'Lois Lane', 'supervisor' => 'Jimmy Olsen', 'agent' => 'Perry White'] as $role => $name) {
+            $members[$role] = User::factory()->create(['name' => $name, 'onboarding_completed_at' => now()]);
+            $company->users()->attach($members[$role]->id, ['role' => $role, 'joined_at' => now()]);
+        }
+
+        return ['company' => $company, 'owner' => $owner] + $members;
+    }
+
+    public function test_workers_get_a_neutral_lock_with_contact_names_only(): void
+    {
+        ['supervisor' => $supervisor, 'agent' => $agent] = $this->lockedWorkspaceWithTeam();
+
+        foreach ([$supervisor, $agent] as $worker) {
+            $this->app['auth']->forgetGuards();
+            $response = $this->withToken($this->ownerToken($worker))
+                ->getJson('/api/v1/dashboard/overview');
+
+            $response->assertStatus(402)
+                ->assertJsonPath('code', 'workspace_paused')
+                ->assertJsonPath('data.contacts', [
+                    ['name' => 'Clark Kent', 'role' => 'owner'],
+                    ['name' => 'Lois Lane', 'role' => 'admin'],
+                ])
+                ->assertJsonMissingPath('data.subscription_status')
+                ->assertJsonMissingPath('data.grace_ends_at');
+
+            $this->assertStringNotContainsStringIgnoringCase('subscription', (string) $response->json('message'));
+            $this->assertStringNotContainsString('@', json_encode($response->json('data.contacts')));
+        }
+    }
+
+    public function test_company_created_users_are_blocked_too(): void
+    {
+        // Agents, supervisors and admins created inside a company carry an
+        // internal_role. They use the agent app (PWA / APK) and must be
+        // blocked like everyone else, not skip the billing check.
+        ['company' => $company, 'owner' => $owner] = $this->lockedWorkspaceWithTeam();
+
+        $created = [];
+        foreach (['agent', 'supervisor', 'admin'] as $role) {
+            $created[$role] = User::factory()->create([
+                'internal_role' => $role,
+                'onboarding_completed_at' => now(),
+            ]);
+            $company->users()->attach($created[$role]->id, ['role' => $role, 'joined_at' => now()]);
+        }
+
+        foreach (['agent', 'supervisor'] as $role) {
+            foreach (['/api/v1/dashboard/overview', '/api/v1/tracking/socket-authorization'] as $uri) {
+                $this->app['auth']->forgetGuards();
+                $this->withToken($this->ownerToken($created[$role]))
+                    ->getJson($uri)
+                    ->assertStatus(402)
+                    ->assertJsonPath('code', 'workspace_paused');
+            }
+        }
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->ownerToken($created['admin']))
+            ->getJson('/api/v1/dashboard/overview')
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'subscription_suspended');
+    }
+
+    public function test_owner_and_admin_get_the_billing_lock(): void
+    {
+        ['owner' => $owner, 'admin' => $admin] = $this->lockedWorkspaceWithTeam();
+
+        foreach ([$owner, $admin] as $manager) {
+            $this->app['auth']->forgetGuards();
+            $this->withToken($this->ownerToken($manager))
+                ->getJson('/api/v1/dashboard/overview')
+                ->assertStatus(402)
+                ->assertJsonPath('code', 'subscription_suspended');
+        }
+    }
+
+    public function test_grace_and_lock_emails_go_to_owner_and_admins_only(): void
+    {
+        Notification::fake();
+
+        [
+            'company' => $company, 'owner' => $owner, 'admin' => $admin,
+            'supervisor' => $supervisor, 'agent' => $agent,
+        ] = $this->lockedWorkspaceWithTeam(['subscription_status' => SubscriptionStatus::PENDING_PAYMENT->value]);
+
+        app(CompanySubscriptionService::class)->activateOfflinePayment(
+            $company, 'up_to_5', BillingInterval::MONTHLY, now()->subMonth()->subDays(2),
+        );
+
+        $this->assertSame(SubscriptionStatus::GRACE->value, $company->fresh()->subscription_status);
+        Notification::assertSentTo([$owner, $admin], \App\Notifications\SubscriptionGraceStartedNotification::class);
+        Notification::assertNotSentTo([$supervisor, $agent], \App\Notifications\SubscriptionGraceStartedNotification::class);
+    }
+
+    public function test_cancelled_stripe_plan_follows_the_same_grace_rules(): void
+    {
+        ['company' => $company] = $this->createCompanyWithOwner([
+            'subscription_status' => SubscriptionStatus::ACTIVE->value,
+            'subscription_plan_key' => 'up_to_5',
+        ]);
+
+        $service = app(CompanySubscriptionService::class);
+
+        // Cancelled, but the paid period still runs: keep full access.
+        $service->syncFromStripeSubscription($company, \Stripe\Subscription::constructFrom([
+            'id' => 'sub_test', 'status' => 'canceled', 'current_period_end' => now()->addDays(4)->timestamp,
+        ]));
+        $this->assertSame(SubscriptionStatus::ACTIVE->value, $company->fresh()->subscription_status);
+
+        // Paid period ended 2 days ago: grace, like an offline or payment link plan.
+        $service->syncFromStripeSubscription($company->fresh(), \Stripe\Subscription::constructFrom([
+            'id' => 'sub_test', 'status' => 'canceled', 'current_period_end' => now()->subDays(2)->timestamp,
+        ]));
+        $fresh = $company->fresh();
+        $this->assertSame(SubscriptionStatus::GRACE->value, $fresh->subscription_status);
+        $this->assertTrue($fresh->subscription_grace_ends_at->isFuture());
     }
 
     public function test_payment_link_generation_and_resolution(): void
@@ -350,9 +601,9 @@ class BillingSystemTest extends TestCase
         $this->assertSame(SubscriptionStatus::SUSPENDED->value, $company->fresh()->subscription_status);
     }
 
-    public function test_assigned_plan_locks_billing_plans_catalog(): void
+    public function test_assigned_plan_is_a_default_not_a_lock_in_the_catalog(): void
     {
-        ['user' => $user, 'company' => $company] = $this->createCompanyWithOwner([
+        ['user' => $user] = $this->createCompanyWithOwner([
             'assigned_plan_key' => 'up_to_10',
         ]);
 
@@ -360,10 +611,10 @@ class BillingSystemTest extends TestCase
             ->getJson('/api/v1/billing/plans');
 
         $response->assertOk();
-        $plans = $response->json('data.plans');
-        $this->assertCount(1, $plans);
-        $this->assertSame('up_to_10', $plans[0]['key']);
-        $this->assertFalse($response->json('data.billing_status.can_choose_plan'));
+        $keys = array_column($response->json('data.plans'), 'key');
+        $this->assertContains('up_to_10', $keys);
+        $this->assertTrue($response->json('data.billing_status.can_choose_plan'));
+        $this->assertSame('up_to_10', $response->json('data.billing_status.assigned_plan_key'));
     }
 
     public function test_checkout_returns_validation_error_when_stripe_is_not_configured(): void
@@ -508,7 +759,7 @@ class BillingSystemTest extends TestCase
             );
     }
 
-    public function test_locked_assigned_plan_rejects_other_plans_on_change_plan(): void
+    public function test_assigned_plan_allows_other_plans_and_intervals_on_change_plan(): void
     {
         ['user' => $user, 'company' => $company] = $this->createCompanyWithOwner([
             'assigned_plan_key' => 'up_to_5',
@@ -531,17 +782,21 @@ class BillingSystemTest extends TestCase
         config()->set('cashier.key', 'pk_test_x');
         config()->set('cashier.secret', 'sk_test_x');
 
-        $response = $this->withToken($this->ownerToken($user))
-            ->postJson('/api/v1/billing/change-plan', [
-                'plan_key' => 'up_to_10',
-                'interval' => 'monthly',
-            ]);
+        foreach ([['up_to_10', 'monthly'], ['up_to_5', 'annual']] as [$planKey, $interval]) {
+            $response = $this->withToken($this->ownerToken($user))
+                ->postJson('/api/v1/billing/change-plan', [
+                    'plan_key' => $planKey,
+                    'interval' => $interval,
+                ]);
 
-        $response->assertStatus(422)
-            ->assertJsonPath(
-                'errors.plan_key.0',
+            // It may still fail further on (no real Stripe in tests), but never
+            // because the plan or interval differs from the assigned one.
+            $this->assertNotSame(
                 'Your account is assigned to a specific plan. Please select the assigned plan.',
+                $response->json('errors.plan_key.0'),
             );
+            $this->assertNull($response->json('errors.interval.0'));
+        }
     }
 
     public function test_checkout_upgrade_context_allowed_for_offline_paid_without_stripe_sub(): void

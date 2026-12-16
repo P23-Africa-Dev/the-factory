@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Users, Wallet, Route, Building2, HardDrive } from 'lucide-react';
+import { Users, Wallet, Route, Building2, HardDrive, CreditCard } from 'lucide-react';
 import { ScreenErrorBoundary } from '@/components/shared/ScreenErrorBoundary';
 import {
   useProfile,
@@ -66,7 +66,7 @@ export default function ProfilePage() {
   const { goBack } = useAuthNavigation();
   const { user } = useAuth();
   const { avatarSrc, roleLabel } = useManagerIdentity();
-  const { canEditCompanySettings } = useManagerPermissions();
+  const { canEditCompanySettings, isOwner, isAdmin } = useManagerPermissions();
   const { data: profile, isLoading, isError, refetch } = useProfile();
   const { data: companySettings } = useCompanySettings();
   const updateCompanySettingsMutation = useUpdateCompanySettingsMutation();
@@ -158,6 +158,20 @@ export default function ProfilePage() {
 
           {/* Quick links to Manager Panels */}
           <div className="grid grid-cols-2 gap-3 pt-2">
+            {(isOwner || isAdmin) && (
+              <Link
+                href="/manager/billing"
+                className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+              >
+                <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300">
+                  <CreditCard className="w-5 h-5" />
+                </div>
+                <div className="text-left">
+                  <p className="text-xs text-white/50">Plan</p>
+                  <p className="text-sm font-semibold">Billing</p>
+                </div>
+              </Link>
+            )}
             <Link
               href="/manager/workforce"
               className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"

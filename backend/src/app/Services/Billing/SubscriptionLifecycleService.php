@@ -8,8 +8,6 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Company;
 use App\Models\SubscriptionReminderLog;
 use App\Notifications\SubscriptionExpiryReminderNotification;
-use App\Notifications\SubscriptionGraceStartedNotification;
-use App\Notifications\SubscriptionSuspendedNotification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -18,20 +16,34 @@ class SubscriptionLifecycleService
     public function __construct(
         private readonly CompanySubscriptionService $subscriptionService,
         private readonly BillingEnforcementSettingService $billingEnforcement,
+        private readonly SubscriptionStateReconciler $reconciler,
     ) {}
 
     public function process(): void
     {
+        // Status transitions follow the dates whether or not enforcement is on,
+        // so the stored status is always truthful. Enforcement only decides
+        // whether access is blocked and whether owners are emailed.
+        $this->reconcileStatuses();
+
         if (! $this->billingEnforcement->isEnabled()) {
-            Log::info('billing.enforce is disabled — skipping subscription lifecycle processing.');
+            Log::info('billing.enforce is disabled, skipping subscription reminders.');
 
             return;
         }
 
         $this->sendExpiryReminders();
-        $this->transitionExpiredToGrace();
         $this->sendGraceReminders();
-        $this->suspendAfterGrace();
+    }
+
+    /**
+     * Move every company whose period or grace window has ended to the right
+     * status. Uses the same rules the app applies on read, so the nightly run
+     * and a live request can never disagree.
+     */
+    private function reconcileStatuses(): void
+    {
+        $this->reconciler->reconcileDue();
     }
 
     private function sendExpiryReminders(): void
@@ -48,17 +60,18 @@ class SubscriptionLifecycleService
                         return;
                     }
 
-                    $owner = $company->owner();
+                    $managers = $company->billingManagers();
 
-                    if (! $owner) {
+                    if ($managers->isEmpty()) {
                         return;
                     }
 
                     try {
-                        $owner->notify(new SubscriptionExpiryReminderNotification(
+                        Notification::send($managers, new SubscriptionExpiryReminderNotification(
                             companyName: $company->name,
                             daysRemaining: (int) $days,
                             periodEnd: $company->subscription_current_period_end,
+                            autoRenews: $this->subscriptionService->hasActiveCashierSubscription($company),
                         ));
 
                         $this->logReminder($company, 'expiry', (int) $days);
@@ -73,47 +86,27 @@ class SubscriptionLifecycleService
         }
     }
 
-    private function transitionExpiredToGrace(): void
-    {
-        $this->nonDemoCompanies()
-            ->where('subscription_status', SubscriptionStatus::ACTIVE->value)
-            ->whereNotNull('subscription_current_period_end')
-            ->where('subscription_current_period_end', '<=', now())
-            ->each(function (Company $company): void {
-                $graceEndsAt = now()->addDays((int) config('billing.grace_period_days', 7));
-
-                $company->forceFill([
-                    'subscription_status' => SubscriptionStatus::GRACE->value,
-                    'subscription_grace_ends_at' => $graceEndsAt,
-                ])->save();
-
-                $owner = $company->owner();
-
-                if ($owner) {
-                    try {
-                        $owner->notify(new SubscriptionGraceStartedNotification(
-                            companyName: $company->name,
-                            graceEndsAt: $graceEndsAt,
-                        ));
-                    } catch (\Throwable $e) {
-                        Log::error('Grace started notification failed.', [
-                            'company_id' => $company->id,
-                            'message' => $e->getMessage(),
-                        ]);
-                    }
-                }
-            });
-    }
-
     private function sendGraceReminders(): void
     {
         $daysList = config('billing.grace_reminder_days', [5, 3, 1]);
 
         $this->nonDemoCompanies()
-            ->where('subscription_status', SubscriptionStatus::GRACE->value)
+            ->whereIn('subscription_status', [
+                SubscriptionStatus::GRACE->value,
+                SubscriptionStatus::PAST_DUE->value,
+            ])
             ->whereNotNull('subscription_grace_ends_at')
+            ->where('subscription_grace_ends_at', '>', now())
             ->each(function (Company $company) use ($daysList): void {
-                $daysRemaining = (int) now()->diffInDays($company->subscription_grace_ends_at, false);
+                // Manually granted (complimentary) grace is not overdue.
+                if ($company->hasComplimentaryAccess()) {
+                    return;
+                }
+
+                // Days left including today, up to the last day before the lock
+                // (the grace end is the start of the lock day). 1 = last day.
+                $lastDay = $company->subscription_grace_ends_at->copy()->subSecond()->startOfDay();
+                $daysRemaining = (int) now()->startOfDay()->diffInDays($lastDay, false) + 1;
 
                 if ($daysRemaining < 0 || ! in_array($daysRemaining, $daysList, true)) {
                     return;
@@ -123,14 +116,14 @@ class SubscriptionLifecycleService
                     return;
                 }
 
-                $owner = $company->owner();
+                $managers = $company->billingManagers();
 
-                if (! $owner) {
+                if ($managers->isEmpty()) {
                     return;
                 }
 
                 try {
-                    $owner->notify(new SubscriptionExpiryReminderNotification(
+                    Notification::send($managers, new SubscriptionExpiryReminderNotification(
                         companyName: $company->name,
                         daysRemaining: $daysRemaining,
                         periodEnd: $company->subscription_grace_ends_at,
@@ -143,37 +136,6 @@ class SubscriptionLifecycleService
                         'company_id' => $company->id,
                         'message' => $e->getMessage(),
                     ]);
-                }
-            });
-    }
-
-    private function suspendAfterGrace(): void
-    {
-        $this->nonDemoCompanies()
-            ->whereIn('subscription_status', [
-                SubscriptionStatus::GRACE->value,
-                SubscriptionStatus::PAST_DUE->value,
-            ])
-            ->whereNotNull('subscription_grace_ends_at')
-            ->where('subscription_grace_ends_at', '<=', now())
-            ->each(function (Company $company): void {
-                $company->forceFill([
-                    'subscription_status' => SubscriptionStatus::SUSPENDED->value,
-                ])->save();
-
-                $owner = $company->owner();
-
-                if ($owner) {
-                    try {
-                        $owner->notify(new SubscriptionSuspendedNotification(
-                            companyName: $company->name,
-                        ));
-                    } catch (\Throwable $e) {
-                        Log::error('Subscription suspended notification failed.', [
-                            'company_id' => $company->id,
-                            'message' => $e->getMessage(),
-                        ]);
-                    }
                 }
             });
     }

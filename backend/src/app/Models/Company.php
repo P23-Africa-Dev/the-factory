@@ -95,11 +95,16 @@ class Company extends Model
     /**
      * Effective org-wide access, honoring the runtime Billing Enforcement toggle.
      *
-     * - GRACE status          => always true (manual or lifecycle grace bypasses billing)
+     * - Demo accounts         => always true
      * - Enforcement disabled  => always true (all accounts work freely)
-     * - Enforcement enabled   => true only when the company has a paid ACTIVE subscription
+     * - GRACE / PAST_DUE      => true until the grace window ends (manual grace
+     *                            with no end date stays open)
+     * - Otherwise             => true only for a paid ACTIVE subscription whose
+     *                            period has not ended
      *
      * Use this for API payloads and any gating logic that must mirror middleware behavior.
+     * Callers should run SubscriptionStateReconciler first so the stored status is current;
+     * the date checks here keep access correct even if they did not.
      */
     public function hasEffectiveSubscriptionAccess(): bool
     {
@@ -107,15 +112,51 @@ class Company extends Model
             return true;
         }
 
-        if ($this->subscriptionStatusEnum() === SubscriptionStatus::GRACE) {
-            return true;
-        }
-
         if (! app(BillingEnforcementSettingService::class)->isEnabled()) {
             return true;
         }
 
-        return $this->hasPaidSubscription();
+        $status = $this->subscriptionStatusEnum();
+        $graceEndsAt = $this->subscription_grace_ends_at;
+
+        if ($status === SubscriptionStatus::GRACE) {
+            return $graceEndsAt === null || $graceEndsAt->isFuture();
+        }
+
+        if ($status === SubscriptionStatus::PAST_DUE) {
+            return $graceEndsAt !== null && $graceEndsAt->isFuture();
+        }
+
+        if (! $this->hasPaidSubscription()) {
+            return false;
+        }
+
+        $periodEnd = $this->subscription_current_period_end;
+
+        if ($periodEnd === null || $periodEnd->isFuture()) {
+            return true;
+        }
+
+        // Period ended but not reconciled yet: honor the grace window it will get.
+        $graceDays = max(0, (int) config('billing.grace_period_days', 7));
+
+        return $periodEnd->copy()->addDays($graceDays)->isFuture();
+    }
+
+    /**
+     * True when the account is overdue: its period ended and it is running on
+     * the grace window, or its last Stripe payment failed.
+     */
+    public function isSubscriptionOverdue(): bool
+    {
+        if ($this->isDemo() || $this->hasComplimentaryAccess()) {
+            return false;
+        }
+
+        return in_array($this->subscriptionStatusEnum(), [
+            SubscriptionStatus::GRACE,
+            SubscriptionStatus::PAST_DUE,
+        ], true);
     }
 
     /**
@@ -168,9 +209,15 @@ class Company extends Model
         return $endsAt->greaterThan(now()->addDays($shortWindowDays));
     }
 
+    /**
+     * Owners and admins can always pick a plan and interval (upgrade,
+     * downgrade, monthly or annual), however the workspace was paid for. An
+     * assigned plan (offline payment, payment link, enterprise setup) is the
+     * default that is preselected, not a lock.
+     */
     public function canChoosePlan(): bool
     {
-        return $this->assigned_plan_key === null || $this->assigned_plan_key === '';
+        return true;
     }
 
     public function lockedPlanKey(): ?string
@@ -189,6 +236,51 @@ class Company extends Model
         }
 
         return BillingInterval::tryFrom($this->assigned_billing_interval);
+    }
+
+    /**
+     * Owner and admins: the people who can renew and who get billing prompts.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, User>
+     */
+    public function billingManagers(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->users()
+            ->wherePivotIn('role', [CompanyUserRole::OWNER->value, CompanyUserRole::ADMIN->value])
+            ->orderByRaw("CASE WHEN company_users.role = 'owner' THEN 0 ELSE 1 END")
+            ->orderByPivot('joined_at')
+            ->get();
+    }
+
+    /**
+     * Names (no emails) of the people workers can contact when the workspace
+     * is locked. Owner first, then admins.
+     *
+     * @return list<array{name: string, role: string}>
+     */
+    public function workspaceContacts(): array
+    {
+        return $this->billingManagers()
+            ->map(static fn (User $user): array => [
+                'name' => (string) $user->name,
+                'role' => (string) $user->pivot?->role,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * True when the user is the owner or an admin of this company, based on
+     * their real membership (not an agent app session override).
+     */
+    public function isBillingManager(User $user): bool
+    {
+        $role = \Illuminate\Support\Facades\DB::table('company_users')
+            ->where('company_id', $this->id)
+            ->where('user_id', $user->id)
+            ->value('role');
+
+        return in_array($role, [CompanyUserRole::OWNER->value, CompanyUserRole::ADMIN->value], true);
     }
 
     public function owner(): ?User

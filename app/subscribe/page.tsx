@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import Logo from "@/assets/images/logo.png";
 import {
   createCheckoutSession,
@@ -13,6 +13,8 @@ import {
   type BillingPlan,
 } from "@/lib/api/billing";
 import { ApiRequestError } from "@/lib/api/onboarding";
+import { formatShortDate } from "@/lib/billing/grace";
+import { PaymentSupportButton } from "@/components/billing/payment-support-button";
 import { logout } from "@/lib/api/auth";
 import { clearAuthSession, getAuthTokenFromDocument } from "@/lib/auth/session";
 import { useAuthStore } from "@/store/auth";
@@ -46,9 +48,11 @@ function SubscribePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
-  const [interval, setBillingInterval] = useState<"monthly" | "annual">("monthly");
+  const [selectedInterval, setBillingInterval] = useState<"monthly" | "annual" | null>(null);
   const [pendingPlanKey, setPendingPlanKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  // Renewals open on the current plan. Other plans only show when asked for.
+  const [showAllPlans, setShowAllPlans] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const clearUser = useAuthStore((s) => s.clearUser);
   const authUser = useAuthStore((s) => s.user);
@@ -60,6 +64,15 @@ function SubscribePageInner() {
       return response.data;
     },
   });
+
+  // Start on the interval the workspace is already on (or was assigned), but
+  // let the owner switch between monthly and annual when renewing.
+  const currentPlanKey =
+    data?.billing_status.plan_key ?? data?.billing_status.assigned_plan_key ?? null;
+  const currentInterval =
+    data?.billing_status.billing_interval ?? data?.billing_status.assigned_billing_interval ?? null;
+  const interval: "monthly" | "annual" =
+    selectedInterval ?? (currentInterval === "annual" ? "annual" : "monthly");
 
   const checkoutMutation = useMutation({
     mutationFn: async (plan: BillingPlan) => {
@@ -81,17 +94,40 @@ function SubscribePageInner() {
   });
 
   const isExpired = reason === "expired";
+  const isWorkspaceLocked =
+    isExpired &&
+    Boolean(data?.billing_status.workspace_locked) &&
+    data?.billing_status.subscription_status === "suspended";
   const companyName = data?.billing_status.company_name;
-  const isLocked =
-    !!data?.billing_status.assigned_plan_key && !data.billing_status.can_choose_plan;
+  const lockedPlanEnded = formatShortDate(data?.billing_status.current_period_end);
+  // One string, so JSX line breaks can never swallow the spaces between parts.
+  const lockedMessage =
+    `${companyName ?? "Your workspace"}’s plan ${lockedPlanEnded ? `ended on ${lockedPlanEnded}` : "ended"} ` +
+    `and wasn’t renewed during the ${data?.billing_status.grace_period_days ?? 7} day grace period. ` +
+    "Renew to restore access for your whole team. Your data is safe.";
   const canManageBilling = data?.billing_status.can_manage_billing ?? true;
   const viewerRole = data?.billing_status.viewer_role ?? null;
 
   useEffect(() => {
-    if (data && data.billing_status.has_active_subscription) {
+    if (!data) return;
+    const billing = data.billing_status;
+    // Overdue accounts still have access during grace, and plans that do not
+    // renew on their own can be renewed early, so only send people back when
+    // there is genuinely nothing to pay for.
+    const renewing =
+      Boolean(billing.renewal_required) ||
+      (isExpired && !billing.auto_renews && !billing.is_demo);
+    if (billing.has_active_subscription && !renewing) {
       router.replace("/dashboard");
+      return;
     }
-  }, [data, router]);
+    // Only the owner and admins see billing; everyone else gets the neutral
+    // "workspace temporarily unavailable" screen.
+    if (!billing.can_manage_billing) {
+      router.replace("/workspace-paused");
+    }
+  }, [data, router, isExpired]);
+
 
   async function handleSignOut() {
     if (isSigningOut) {
@@ -121,6 +157,14 @@ function SubscribePageInner() {
   }
 
   const isAnyPending = checkoutMutation.isPending;
+  const currentPlan = data?.plans.find((plan) => plan.key === currentPlanKey) ?? null;
+  const focusCurrentPlan = isExpired && canManageBilling && currentPlan !== null && !showAllPlans;
+  const otherInterval: "monthly" | "annual" = interval === "monthly" ? "annual" : "monthly";
+  const isPlanAvailable = (plan: BillingPlan, value: "monthly" | "annual") =>
+    value === "monthly" ? plan.monthly_available ?? true : plan.annual_available ?? true;
+  const annualSavingsPercent = currentPlan && currentPlan.monthly_amount > 0
+    ? Math.round((1 - currentPlan.annual_amount / (currentPlan.monthly_amount * 12)) * 100)
+    : 0;
 
   return (
     <div className="min-h-screen bg-[#0B252C] flex flex-col font-sans">
@@ -143,7 +187,11 @@ function SubscribePageInner() {
         </div>
       </header>
 
-      <main className="flex-1 w-full px-6 sm:px-12 lg:px-24 py-16 lg:py-20 relative overflow-hidden">
+      <main
+        className={`flex-1 w-full px-6 sm:px-12 lg:px-24 relative overflow-hidden ${
+          focusCurrentPlan ? "pt-8 pb-10" : "py-16 lg:py-20"
+        }`}
+      >
         {/* Decorative background */}
         <div className="absolute inset-y-0 right-0 w-1/4 opacity-10 pointer-events-none hidden lg:block z-0">
           <svg className="w-full h-full text-[#9BDD7C] stroke-current fill-none" viewBox="0 0 300 800" strokeWidth="2">
@@ -156,32 +204,123 @@ function SubscribePageInner() {
 
         <div className="max-w-5xl mx-auto flex flex-col items-center relative z-10">
           {/* Hero */}
-          <div className="text-center mb-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/40 mb-3">
-              {isExpired ? "Renew subscription" : "Subscription"}
-            </p>
-            <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold text-white tracking-tight">
-              {isExpired && companyName
-                ? `Renew access for ${companyName}`
-                : "Simple, transparent pricing"}
+          {/* The renewal view is kept compact so the plan, Renew and the help
+              button all fit on screen without scrolling. */}
+          <div className={`text-center ${focusCurrentPlan ? "mb-6" : "mb-10"}`}>
+            {!focusCurrentPlan && (
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/40 mb-3">
+                {isExpired ? "Renew subscription" : "Subscription"}
+              </p>
+            )}
+            <h1
+              className={`font-extrabold text-white tracking-tight ${
+                focusCurrentPlan ? "text-2xl sm:text-[32px]" : "text-3xl sm:text-4xl lg:text-[40px]"
+              }`}
+            >
+              {isWorkspaceLocked
+                ? "Your workspace is locked"
+                : isExpired && companyName
+                  ? `Renew access for ${companyName}`
+                  : "Simple, transparent pricing"}
             </h1>
-            <p className="text-sm sm:text-base text-gray-300 mt-4 max-w-2xl mx-auto">
-              Every plan includes the full Factory 23 platform plus monthly map credits for
-              Google-powered search. No contracts. No surprise fees.
+            <p className={`text-sm sm:text-base text-gray-300 max-w-2xl mx-auto ${focusCurrentPlan ? "mt-2" : "mt-4"}`}>
+              {isWorkspaceLocked ? (
+                lockedMessage
+              ) : focusCurrentPlan ? (
+                "Renew your plan to keep your whole team working. Your data is safe."
+              ) : (
+                <>
+                  Every plan includes the full Factory 23 platform plus monthly map credits for
+                  Google-powered search. No contracts. No surprise fees.
+                </>
+              )}
             </p>
           </div>
 
-          {isLocked && (
-            <div className="mb-8 inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-xs text-white/90">
-              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z" />
-              </svg>
-              Your account has been assigned a specific plan. Select it below to proceed.
+          {focusCurrentPlan && currentPlan && (
+            <div className="w-full max-w-[560px] bg-white rounded-[28px] p-5 sm:p-6 shadow-2xl text-[#0B252C]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#4A5F64]">
+                Your current plan
+              </p>
+              <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="text-2xl font-extrabold">{currentPlan.label}</p>
+                  <p className="text-[13px] text-[#4A5F64] mt-1">
+                    ≈ {includedCredits(currentPlan).toLocaleString()} map credits/mo
+                  </p>
+                </div>
+                <p className="text-3xl font-extrabold">
+                  {interval === "monthly"
+                    ? currentPlan.monthly_amount_display
+                    : currentPlan.annual_amount_display}
+                  <span className="text-[14px] font-medium text-[#4A5F64]">
+                    /{interval === "monthly" ? "month" : "year"}
+                  </span>
+                </p>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F7F6] px-4 py-2.5 text-[13px]">
+                <span>
+                  Billed <span className="font-semibold">{interval === "monthly" ? "monthly" : "annually"}</span>
+                  {currentInterval && interval !== currentInterval && (
+                    <span className="text-[#4A5F64]"> (changed from {currentInterval})</span>
+                  )}
+                </span>
+                {isPlanAvailable(currentPlan, otherInterval) && (
+                  <button
+                    type="button"
+                    onClick={() => setBillingInterval(otherInterval)}
+                    disabled={isAnyPending}
+                    className="font-semibold text-[#1E5A69] underline underline-offset-2 disabled:opacity-50"
+                  >
+                    {otherInterval === "annual"
+                      ? `Switch to annual${annualSavingsPercent > 0 ? `, save ${annualSavingsPercent}%` : ""}`
+                      : "Switch to monthly"}
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => checkoutMutation.mutate(currentPlan)}
+                disabled={isAnyPending || !isPlanAvailable(currentPlan, interval)}
+                className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#9BDD7C] px-6 py-3 text-[15px] font-semibold text-[#0B252C] hover:bg-[#8ad06a] disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isAnyPending ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                {isAnyPending
+                  ? "Redirecting…"
+                  : !isPlanAvailable(currentPlan, interval)
+                    ? "Unavailable, contact support"
+                    : `Renew ${currentPlan.label}`}
+              </button>
+
+              <div className="mt-3 text-center text-[13px] text-[#4A5F64]">
+                Need more seats or a smaller team plan?{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowAllPlans(true)}
+                  disabled={isAnyPending}
+                  className="font-semibold text-[#1E5A69] underline underline-offset-2 disabled:opacity-50"
+                >
+                  Change plan
+                </button>
+              </div>
             </div>
           )}
 
+          {isExpired && canManageBilling && currentPlan && showAllPlans && (
+            <button
+              type="button"
+              onClick={() => setShowAllPlans(false)}
+              className="mb-8 inline-flex items-center gap-1.5 text-xs font-semibold text-white/70 hover:text-white"
+            >
+              <ArrowLeft size={14} />
+              Back to my current plan
+            </button>
+          )}
+
           {/* Interval toggle */}
-          {canManageBilling && (
+          {canManageBilling && !focusCurrentPlan && (
             <div className="flex items-center justify-center mb-10">
               <div className="inline-flex items-center bg-white/10 rounded-full p-1 gap-1">
                 <button
@@ -252,7 +391,13 @@ function SubscribePageInner() {
           )}
 
           {/* Desktop pricing table */}
-          {(isLoading || canManageBilling) && (
+          {isExpired && isLoading && (
+            <div className="py-16 flex justify-center">
+              <Loader2 className="animate-spin text-white/50" size={28} />
+            </div>
+          )}
+
+          {((isLoading && !isExpired) || (canManageBilling && !(isExpired && isLoading))) && !focusCurrentPlan && (
             <div className="hidden md:block w-full max-w-[900px] bg-white rounded-[32px] p-8 lg:p-10 shadow-2xl">
               <div className="flex justify-end mb-2">
                 <span className="bg-[#C56C39] text-white text-[13px] font-medium px-4 py-2 rounded-lg inline-block shadow-sm">
@@ -317,6 +462,11 @@ function SubscribePageInner() {
                           <div className="col-span-5 text-left">
                             <span className={`text-[16px] font-medium block ${isHovered ? "text-white" : "text-[#0B252C]"}`}>
                               {plan.label}
+                              {plan.key === currentPlanKey && (
+                                <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#9BDD7C]/30 text-[#0B252C]">
+                                  Current
+                                </span>
+                              )}
                             </span>
                             <span className={`text-[12px] ${isHovered ? "text-white/70" : "text-[#4A5F64]"}`}>
                               ≈ {includedCredits(plan).toLocaleString()} map credits/mo
@@ -364,7 +514,7 @@ function SubscribePageInner() {
           )}
 
           {/* Mobile stacked cards */}
-          {canManageBilling && !isLoading && !error && (
+          {canManageBilling && !isLoading && !error && !focusCurrentPlan && (
             <div className="md:hidden w-full flex flex-col gap-4">
               <div className="text-center mb-1">
                 <span className="bg-[#C56C39] text-white text-[12px] font-bold px-4 py-2 rounded-lg inline-block shadow-sm">
@@ -381,7 +531,14 @@ function SubscribePageInner() {
                   <div key={plan.key} className="w-full rounded-2xl border border-white/10 bg-white p-5 flex flex-col gap-4 text-[#0B252C]">
                     <div className="flex justify-between items-center">
                       <div>
-                        <span className="font-bold text-lg block">{plan.label}</span>
+                        <span className="font-bold text-lg block">
+                          {plan.label}
+                          {plan.key === currentPlanKey && (
+                            <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#9BDD7C]/30 text-[#0B252C]">
+                              Current
+                            </span>
+                          )}
+                        </span>
                         <span className="text-[12px] text-[#4A5F64]">
                           ≈ {includedCredits(plan).toLocaleString()} map credits/mo
                         </span>
@@ -442,7 +599,17 @@ function SubscribePageInner() {
             </div>
           )}
 
-          <p className="text-center text-xs text-white/40 pt-10">
+          {/* Manual payments and Stripe problems: hand the renewal to the Factory23 team. */}
+          {isExpired && canManageBilling && data && (
+            <div className={`flex flex-col items-center gap-2 ${focusCurrentPlan ? "mt-4" : "mt-8"}`}>
+              {!data.billing_status.payment_support_request && (
+                <p className="text-[13px] text-white/70">Paying another way, or card not working?</p>
+              )}
+              <PaymentSupportButton existing={data.billing_status.payment_support_request} tone="dark" />
+            </div>
+          )}
+
+          <p className={`text-center text-xs text-white/40 ${focusCurrentPlan ? "pt-6" : "pt-10"}`}>
             Payments are processed securely via Stripe. You can manage or cancel your subscription at any time.
           </p>
         </div>

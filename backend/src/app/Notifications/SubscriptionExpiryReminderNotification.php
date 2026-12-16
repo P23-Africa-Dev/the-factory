@@ -20,6 +20,9 @@ class SubscriptionExpiryReminderNotification extends Notification
         private readonly int $daysRemaining,
         private readonly ?CarbonInterface $periodEnd,
         private readonly bool $inGracePeriod = false,
+        // Stripe charges the saved card automatically; every other plan
+        // (offline, payment link, cancelled) has to be renewed by hand.
+        private readonly bool $autoRenews = false,
     ) {}
 
     public function via(object $notifiable): array
@@ -30,34 +33,46 @@ class SubscriptionExpiryReminderNotification extends Notification
     public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
     {
         $endDate = $this->periodEnd?->format('F j, Y') ?? 'soon';
+        $daysLabel = $this->daysRemaining === 1 ? '1 day' : "{$this->daysRemaining} days";
         $subject = $this->inGracePeriod
-            ? "Action required: {$this->companyName} subscription grace period ending"
-            : "Reminder: {$this->companyName} subscription renews in {$this->daysRemaining} days";
+            ? "{$daysLabel} left to renew {$this->companyName}"
+            : ($this->autoRenews
+                ? "Reminder: {$this->companyName} subscription renews in {$daysLabel}"
+                : "Reminder: {$this->companyName} plan ends in {$daysLabel}");
 
         $message = $this->factory23Mail()
             ->subject($subject)
             ->greeting("Hello {$notifiable->name},");
 
         if ($this->inGracePeriod) {
+            // In grace, periodEnd is the grace end: the start of the lock day.
+            $lastDay = $this->periodEnd?->copy()->subSecond()->format('l, F j, Y') ?? 'soon';
+            $lockDay = $this->periodEnd?->format('l, F j, Y') ?? 'soon';
+
             return $message
-                ->line("Your Factory23 subscription for {$this->companyName} is in a grace period.")
+                ->line("The Factory23 subscription for {$this->companyName} is overdue. Your team still has full access for now.")
                 ->line(new HtmlString(
                     '<p style="margin:16px 0;padding:12px 16px;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;color:#991B1B;font-size:14px;">'
-                    . "Your account will be suspended on <strong>{$endDate}</strong> if payment is not received."
+                    . "Renew by <strong>{$lastDay}</strong>. If it isn't renewed, your workspace will be locked on <strong>{$lockDay}</strong> for everyone on your team, including agents, until you renew."
                     . '</p>'
                 ))
-                ->line('Please renew now to keep your team and data accessible.')
+                ->line('Your data stays safe, and access comes back as soon as you renew.')
+                ->action('Renew now', $this->factory23FrontendUrl('subscribe?reason=expired'))
                 ->salutation($this->factory23Salutation());
         }
 
         return $message
-            ->line("Your Factory23 subscription for {$this->companyName} renews on {$endDate}.")
+            ->line($this->autoRenews
+                ? "Your Factory23 subscription for {$this->companyName} renews automatically on {$endDate}."
+                : "Your Factory23 plan for {$this->companyName} ends on {$endDate} and won't renew on its own.")
             ->line($this->factory23DetailTable([
                 'Company' => $this->companyName,
-                'Renewal date' => $endDate,
+                $this->autoRenews ? 'Renewal date' : 'End date' => $endDate,
                 'Days remaining' => (string) $this->daysRemaining,
             ]))
-            ->line('Renew on time to avoid service interruption.')
+            ->line($this->autoRenews
+                ? 'Make sure your payment method is up to date so the renewal goes through.'
+                : 'Renew before then to keep your team working without interruption.')
             ->salutation($this->factory23Salutation());
     }
 }

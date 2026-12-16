@@ -9,6 +9,7 @@ import { AuthProvider } from '@/features/auth';
 import { useSessionRevalidation } from '@/session/useSessionRevalidation';
 import { queryClient } from '@/lib/queryClient';
 import { SessionExpiredModal } from '@/components/shared/SessionExpiredModal';
+import { WorkspaceLockOverlay } from '@/components/shared/WorkspaceLockOverlay';
 import { PwaInstallBanner } from '@/components/shared/PwaInstallBanner';
 import { PwaAccessGuard } from '@/components/guards/PwaAccessGuard';
 import { BrokenImageGuard } from '@/components/shared/BrokenImageGuard';
@@ -95,6 +96,7 @@ export default function RootLayout({
               </main>
             </PwaAccessGuard>
             <SessionExpiredModal />
+            <WorkspaceLockOverlay />
             <PwaInstallBanner />
           </QueryClientProvider>
           <Toaster

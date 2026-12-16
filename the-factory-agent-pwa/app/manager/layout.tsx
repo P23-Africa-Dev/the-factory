@@ -21,6 +21,7 @@ import {
 } from '@/components/shared/BottomNavVisibility';
 import { OfflineSyncBanner } from '@/components/shared/OfflineSyncBanner';
 import { ModeGate } from '@/session/ModeGate';
+import { BillingBanner } from '@/features/billing/BillingBanner';
 
 function ManagerShellContent({
   children,
@@ -34,6 +35,8 @@ function ManagerShellContent({
   return (
     <>
       <div className={`flex flex-col flex-1 ${isHidden ? '' : 'pb-[100px]'}`}>
+        {/* Owner and admin only; renders nothing for supervisors. */}
+        {!isHidden && <BillingBanner />}
         {isRestoring ? (
           <div className="flex flex-1 items-center justify-center min-h-[50vh]">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#75ADAF] border-t-transparent" />

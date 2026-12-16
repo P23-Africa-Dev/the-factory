@@ -24,6 +24,9 @@ return [
 
     'enforce_in_tests' => (bool) env('BILLING_ENFORCE_IN_TESTS', false),
 
+    // Receives "Need help paying? Contact Factory23" requests from the app.
+    'support_email' => env('BILLING_SUPPORT_EMAIL', 'contact@p23africa.com'),
+
     'frontend_url' => env('FRONTEND_URL', env('APP_URL', 'http://localhost:3000')),
 
     /*

@@ -10,6 +10,10 @@ export const ACCOUNT_STATUS_CODES = [
 export const SUBSCRIPTION_STATUS_CODES = [
   "subscription_required",
   "subscription_suspended",
+  "subscription_grace_expired",
+  "subscription_past_due",
+  // Sent to supervisors, members and agents: neutral, no billing detail.
+  "workspace_paused",
 ] as const;
 
 export type SubscriptionStatusCode = (typeof SUBSCRIPTION_STATUS_CODES)[number];
@@ -47,7 +51,8 @@ export function handleSubscriptionRequired(
     return;
   }
 
-  if (window.location.pathname.startsWith("/subscribe") || window.location.pathname.startsWith("/pay/")) {
+  const path = window.location.pathname;
+  if (path.startsWith("/subscribe") || path.startsWith("/pay/") || path.startsWith("/workspace-paused")) {
     return;
   }
 
@@ -63,8 +68,15 @@ export function handleSubscriptionRequired(
   }
 
   redirectPending = true;
+
+  if (code === "workspace_paused") {
+    window.location.href = "/workspace-paused";
+    return;
+  }
+
   const params = new URLSearchParams();
-  params.set("reason", code === "subscription_suspended" ? "expired" : "required");
+  // Anything other than "never subscribed" is a renewal of an existing plan.
+  params.set("reason", code === "subscription_required" ? "required" : "expired");
   if (message) {
     params.set("message", message);
   }

@@ -5,9 +5,10 @@ import { LowCreditWatcher } from "@/components/map-credits/low-credit-watcher";
 import { GlobalTrackingWsBridge } from "@/components/tracking/global-tracking-ws-bridge";
 import { TrackingStartWatcher } from "@/components/tracking/tracking-start-watcher";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/session";
-import { getServerSessionState } from "@/lib/auth/server-session";
+import { getServerSessionState, subscribeRedirectPath } from "@/lib/auth/server-session";
 import { SUPPORT_TOKEN_COOKIE } from "@/lib/auth/support-session";
 import { SupportAccessBanner } from "@/components/support/support-access-banner";
+import { SubscriptionStatusBanner } from "@/components/billing/subscription-status-banner";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -39,13 +40,14 @@ export default async function DashboardLayout({
   }
 
   if (session.billingEnforced && !session.hasActiveSubscription) {
-    redirect("/subscribe");
+    redirect(subscribeRedirectPath(session));
   }
 
   return (
     <div className="min-h-screen flex flex-col">
       <SupportAccessBanner />
       <Navbar />
+      <SubscriptionStatusBanner />
       <main className="flex-1 overflow-auto">
         <AdminGuard>{children}</AdminGuard>
       </main>

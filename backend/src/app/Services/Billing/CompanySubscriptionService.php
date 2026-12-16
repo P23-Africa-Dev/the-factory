@@ -25,6 +25,7 @@ class CompanySubscriptionService
         private readonly CompanySeatLimitService $seatLimitService,
         private readonly BillingEnforcementSettingService $billingEnforcement,
         private readonly MapCreditService $mapCredits,
+        private readonly SubscriptionStateReconciler $reconciler,
     ) {}
 
     /**
@@ -47,16 +48,42 @@ class CompanySubscriptionService
      */
     public function statusPayload(Company $company, bool $canManageBilling = true, ?string $viewerRole = null): array
     {
+        // Bring the stored status in line with the period and grace dates
+        // before anything reads it, so the app, the control dashboard and the
+        // access middleware all agree the moment a period ends.
+        $this->reconciler->reconcile($company);
+
         $usage = $this->seatLimitService->usage($company);
         $status = $company->subscriptionStatusEnum();
+        $billingEnforced = $this->billingEnforcement->isEnabled();
+        $hasStripeSubscription = $this->hasActiveCashierSubscription($company);
+        $periodEnd = $company->subscription_current_period_end;
+        $isOverdue = $company->isSubscriptionOverdue();
+        $hasAccess = $company->hasEffectiveSubscriptionAccess();
+        $isSuspended = ! $company->isDemo() && $status === SubscriptionStatus::SUSPENDED;
 
         return [
             'company_id' => $company->id,
             'company_name' => $company->name,
             'public_company_id' => $company->company_id,
-            'billing_enforced' => $this->billingEnforcement->isEnabled(),
+            'billing_enforced' => $billingEnforced,
             'subscription_status' => $status->value,
-            'has_active_subscription' => $company->hasEffectiveSubscriptionAccess(),
+            'is_overdue' => $isOverdue,
+            // The user should be prompted to renew or fix payment.
+            'renewal_required' => $isOverdue || $isSuspended,
+            // Offline / admin managed periods do not renew on their own.
+            'auto_renews' => $hasStripeSubscription,
+            'days_until_period_end' => $periodEnd !== null
+                ? (int) floor(now()->diffInDays($periodEnd, false))
+                : null,
+            'has_active_subscription' => $hasAccess,
+            // Nobody in the workspace can use it until someone renews.
+            'workspace_locked' => ! $hasAccess,
+            'grace_period_days' => $this->reconciler->graceDays(),
+            // Open "Need help paying? Contact Factory23" request, if any.
+            'payment_support_request' => app(PaymentSupportRequestService::class)->snapshotFor($company),
+            // Owner and admins (names only), shown to workers on the lock screen.
+            'workspace_contacts' => $company->workspaceContacts(),
             'has_paid_subscription' => $company->hasPaidSubscription(),
             'is_demo' => $company->isDemo(),
             'plan_key' => $company->subscription_plan_key,
@@ -67,7 +94,7 @@ class CompanySubscriptionService
             'can_manage_billing' => $canManageBilling,
             'viewer_role' => $viewerRole,
             'has_stripe_customer' => $company->hasStripeId(),
-            'has_active_stripe_subscription' => $this->hasActiveCashierSubscription($company),
+            'has_active_stripe_subscription' => $hasStripeSubscription,
             'current_period_start' => $company->subscription_current_period_start?->toIso8601String(),
             'current_period_end' => $company->subscription_current_period_end?->toIso8601String(),
             'grace_ends_at' => $company->subscription_grace_ends_at?->toIso8601String(),
@@ -179,6 +206,7 @@ class CompanySubscriptionService
         $stripeSubscription = $company->subscription('default')?->asStripeSubscription();
 
         $company->forceFill([
+            ...$this->assignedPlanFollows($company, $planKey, $interval),
             'subscription_plan_key' => $planKey,
             'subscription_billing_interval' => $interval->value,
             'subscription_status' => SubscriptionStatus::ACTIVE->value,
@@ -200,6 +228,25 @@ class CompanySubscriptionService
         }
 
         return $this->statusPayload($fresh);
+    }
+
+    /**
+     * When a workspace with an assigned plan buys a different plan or interval
+     * itself, move the assignment along so the control dashboard and the next
+     * offline renewal default to what they actually pay for.
+     *
+     * @return array<string, string>
+     */
+    private function assignedPlanFollows(Company $company, ?string $planKey, BillingInterval $interval): array
+    {
+        if ($company->lockedPlanKey() === null || $planKey === null) {
+            return [];
+        }
+
+        return [
+            'assigned_plan_key' => $planKey,
+            'assigned_billing_interval' => $interval->value,
+        ];
     }
 
     public function hasActiveCashierSubscription(Company $company): bool
@@ -330,6 +377,34 @@ class CompanySubscriptionService
             default => $company->subscriptionStatusEnum(),
         };
 
+        $periodEnd = isset($stripeSubscription->current_period_end)
+            ? now()->createFromTimestamp($stripeSubscription->current_period_end)
+            : $company->subscription_current_period_end;
+
+        $graceEndsAt = match (true) {
+            $subscriptionStatus === SubscriptionStatus::ACTIVE => null,
+            // A failed payment gets the same grace window as an ended period
+            // while Stripe retries, instead of locking the workspace at once.
+            $subscriptionStatus === SubscriptionStatus::PAST_DUE => $company->subscription_grace_ends_at
+                ?? now()->addDays($this->reconciler->graceDays()),
+            default => $company->subscription_grace_ends_at,
+        };
+
+        // A cancelled Stripe plan follows the same path as any other plan that
+        // was not renewed (offline, payment link, checkout): it stays usable
+        // until its paid period ends, then gets the grace window, then locks.
+        if ($stripeStatus === 'canceled' && $periodEnd !== null) {
+            if ($periodEnd->isFuture()) {
+                $subscriptionStatus = SubscriptionStatus::ACTIVE;
+                $graceEndsAt = null;
+            } else {
+                $graceEndsAt = $periodEnd->copy()->addDays($this->reconciler->graceDays());
+                $subscriptionStatus = $graceEndsAt->isFuture()
+                    ? SubscriptionStatus::GRACE
+                    : SubscriptionStatus::SUSPENDED;
+            }
+        }
+
         $company->forceFill([
             'subscription_plan_key' => $planKey ?? $company->subscription_plan_key,
             'subscription_billing_interval' => $interval?->value ?? $company->subscription_billing_interval,
@@ -337,15 +412,11 @@ class CompanySubscriptionService
             'subscription_current_period_start' => isset($stripeSubscription->current_period_start)
                 ? now()->createFromTimestamp($stripeSubscription->current_period_start)
                 : $company->subscription_current_period_start,
-            'subscription_current_period_end' => isset($stripeSubscription->current_period_end)
-                ? now()->createFromTimestamp($stripeSubscription->current_period_end)
-                : $company->subscription_current_period_end,
-            'subscription_grace_ends_at' => $subscriptionStatus === SubscriptionStatus::ACTIVE
-                ? null
-                : $company->subscription_grace_ends_at,
+            'subscription_current_period_end' => $periodEnd,
+            'subscription_grace_ends_at' => $graceEndsAt,
         ])->save();
 
-        if ($subscriptionStatus === SubscriptionStatus::ACTIVE) {
+        if ($subscriptionStatus === SubscriptionStatus::ACTIVE && in_array($stripeStatus, ['active', 'trialing'], true)) {
             $fresh = $company->fresh();
 
             // Plan change (upgrade/downgrade) => grant the new allocation immediately.
@@ -393,6 +464,7 @@ class CompanySubscriptionService
         }
 
         $company->forceFill([
+            ...$this->assignedPlanFollows($company, $planKey !== '' ? $planKey : null, $interval),
             'subscription_plan_key' => $planKey !== '' ? $planKey : $company->subscription_plan_key,
             'subscription_billing_interval' => $interval->value,
             'subscription_status' => SubscriptionStatus::ACTIVE->value,
@@ -452,6 +524,10 @@ class CompanySubscriptionService
         ])->save();
 
         $this->mapCredits->allocateForActivation($company->fresh());
+
+        // A backdated start can put the period (and even its grace window) in
+        // the past. Apply that right away instead of waiting for the nightly job.
+        $this->reconciler->reconcile($company->refresh());
     }
 
     private function resolveBillableCompany(User $user, ?int $companyId = null, bool $requireBillingRole = true): Company
@@ -507,19 +583,9 @@ class CompanySubscriptionService
             ]);
         }
 
-        if ($lockedPlan !== null && $lockedPlan !== $planKey && ! $allowLockedPlan) {
-            throw ValidationException::withMessages([
-                'plan_key' => ['Your account is assigned to a specific plan. Please select the assigned plan.'],
-            ]);
-        }
-
-        $lockedInterval = $company->lockedBillingInterval();
-
-        if ($lockedInterval !== null && $lockedInterval !== $interval && ! $allowLockedPlan) {
-            throw ValidationException::withMessages([
-                'interval' => ['Your account is assigned to a specific billing interval.'],
-            ]);
-        }
+        // The assigned plan and interval are defaults, not locks: any active
+        // plan and either interval can be chosen. The assigned plan itself
+        // stays purchasable even if it is no longer offered publicly.
     }
 
     private function assertCheckoutContextAllowed(Company $company, string $context, string $planKey): void
@@ -532,13 +598,8 @@ class CompanySubscriptionService
             ]);
         }
 
-        if ($context === 'upgrade') {
-            $this->seatLimitService->assertCanSwitchToPlan($company, $planKey);
-
-            return;
-        }
-
-        // onboarding / renewal: allow pending payment and expired renewals
+        // Any context can pick a smaller plan, so it must still fit the team.
+        $this->seatLimitService->assertCanSwitchToPlan($company, $planKey);
     }
 
     public function ensureStripeConfigured(): void

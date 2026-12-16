@@ -15,13 +15,13 @@ class BillingPlansController extends Controller
     public function __invoke(Request $request, CompanySubscriptionService $service): JsonResponse
     {
         $status = $service->statusForUser($request->user());
-        $lockedPlan = $status['can_choose_plan'] ? null : ($status['assigned_plan_key'] ?? null);
+        $assignedPlan = $status['assigned_plan_key'] ?? null;
 
         return response()->json([
             'success' => true,
             'message' => 'Billing plans retrieved.',
             'data' => [
-                'plans' => BillingPlanCatalog::publicCatalog($lockedPlan),
+                'plans' => BillingPlanCatalog::publicCatalog($assignedPlan !== '' ? $assignedPlan : null),
                 'billing_status' => $status,
             ],
             'errors' => null,

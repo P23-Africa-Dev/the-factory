@@ -46,7 +46,11 @@ export default function ChangePlanPage() {
   const currentPlanKey = status?.plan_key ?? null;
   const canChoose = status?.can_choose_plan ?? true;
   const canManage = status?.can_manage_billing ?? false;
+  const currentInterval = status?.billing_interval ?? null;
   const hasStripeSub = Boolean(status?.has_active_stripe_subscription);
+  // Overdue or expired plans without a live Stripe subscription renew through
+  // checkout, including on the plan they already have.
+  const renewOnCheckout = !hasStripeSub && Boolean(status?.renewal_required);
 
   const mutation = useMutation({
     mutationFn: async (plan: BillingPlan) => {
@@ -60,10 +64,11 @@ export default function ChangePlanPage() {
         return { mode: "swap" as const, data: response.data };
       }
 
+      const isSamePlan = plan.key === currentPlanKey && interval === currentInterval;
       const response = await createCheckoutSession({
         plan_key: plan.key,
         interval,
-        context: "upgrade",
+        context: renewOnCheckout && isSamePlan ? "renewal" : "upgrade",
       });
       return { mode: "checkout" as const, checkoutUrl: response.data.checkout_url };
     },
@@ -157,7 +162,12 @@ export default function ChangePlanPage() {
 
             <div className="mt-6 space-y-3">
               {plans.map((plan) => {
-                const isCurrent = plan.key === currentPlanKey;
+                // Same seats on the other interval is a real change, not the current plan.
+                const isCurrent =
+                  plan.key === currentPlanKey &&
+                  (currentInterval === null || currentInterval === interval);
+                const isUpgrade =
+                  !isCurrent && plan.seat_limit > (status?.seat_usage.limit ?? 0);
                 const tooSmall = plan.seat_limit < usedSeats;
                 const available =
                   interval === "monthly"
@@ -166,7 +176,10 @@ export default function ChangePlanPage() {
                 const price =
                   interval === "monthly" ? plan.monthly_amount : plan.annual_amount;
                 const disabled =
-                  tooSmall || !available || mutation.isPending || isCurrent;
+                  tooSmall ||
+                  !available ||
+                  mutation.isPending ||
+                  (isCurrent && !renewOnCheckout);
 
                 return (
                   <div
@@ -204,16 +217,20 @@ export default function ChangePlanPage() {
                       >
                         {pendingKey === plan.key && mutation.isPending ? (
                           <Loader2 size={14} className="animate-spin" />
+                        ) : isCurrent && renewOnCheckout ? (
+                          "Renew"
                         ) : isCurrent ? (
                           <>
                             <Check size={14} /> Current
                           </>
                         ) : tooSmall ? (
                           "Too small"
-                        ) : hasStripeSub ? (
-                          "Switch"
+                        ) : plan.key === currentPlanKey ? (
+                          `Switch to ${interval}`
+                        ) : isUpgrade ? (
+                          "Upgrade"
                         ) : (
-                          "Checkout"
+                          "Downgrade"
                         )}
                       </button>
                     </div>
@@ -222,7 +239,11 @@ export default function ChangePlanPage() {
               })}
             </div>
 
-            {!hasStripeSub && (
+            {hasStripeSub ? (
+              <p className="mt-4 text-[12px] text-gray-500">
+                Changes apply right away. Stripe prorates the difference on your next invoice.
+              </p>
+            ) : (
               <p className="mt-4 text-[12px] text-gray-500">
                 You will complete a secure Stripe checkout to activate the selected plan.
               </p>

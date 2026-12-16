@@ -25,11 +25,11 @@ class SubscriptionSuspendedNotification extends Notification
     public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
     {
         return $this->factory23Mail()
-            ->subject("Account suspended, {$this->companyName}")
+            ->subject("Your {$this->companyName} workspace is locked")
             ->greeting("Hello {$notifiable->name},")
-            ->line("Your Factory23 subscription for {$this->companyName} has been suspended due to non payment.")
-            ->line('Your team data has been preserved. Renew your subscription to restore dashboard access.')
-            ->action('Renew subscription', $this->factory23FrontendUrl('subscribe?reason=expired'))
+            ->line("The Factory23 plan for {$this->companyName} wasn't renewed during the grace period, so the workspace is now locked for everyone on your team, including agents.")
+            ->line('All your data is safe. Renew now and everyone gets access back straight away.')
+            ->action('Renew now', $this->factory23FrontendUrl('subscribe?reason=expired'))
             ->salutation($this->factory23Salutation());
     }
 }

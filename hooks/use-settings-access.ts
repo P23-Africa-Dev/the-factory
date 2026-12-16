@@ -168,7 +168,8 @@ export function useSettingsAccess() {
         label: "Billing",
         scope: "billing",
         description: "Plan, seats, and payment methods",
-        canView: isManagement,
+        // Owner and admin only: supervisors are not shown billing status.
+        canView: canManageBilling,
         canEdit: canManageBilling,
       },
       {

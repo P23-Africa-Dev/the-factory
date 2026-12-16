@@ -3,7 +3,7 @@ import { AgentGuard } from "@/components/auth/agent-guard";
 import { AgentTrackingShell } from "@/components/tracking/AgentTrackingShell";
 import { FloatingAIButton } from "@/components/layout/floating-ai-button";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/session";
-import { getServerSessionState } from "@/lib/auth/server-session";
+import { getServerSessionState, subscribeRedirectPath } from "@/lib/auth/server-session";
 import { SUPPORT_TOKEN_COOKIE } from "@/lib/auth/support-session";
 import { SupportAccessBanner } from "@/components/support/support-access-banner";
 import { cookies } from "next/headers";
@@ -33,7 +33,7 @@ export default async function DashboardLayout({
   }
 
   if (session.billingEnforced && !session.hasActiveSubscription) {
-    redirect("/subscribe");
+    redirect(subscribeRedirectPath(session));
   }
 
   return (

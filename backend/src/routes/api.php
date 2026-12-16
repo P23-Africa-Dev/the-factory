@@ -312,6 +312,9 @@ Route::middleware(['auth:sanctum', 'support.access', 'account.active', 'subscrip
         Route::post('/checkout', BillingCheckoutController::class)->name('checkout');
         Route::post('/change-plan', BillingChangePlanController::class)->name('change-plan');
         Route::post('/portal', BillingPortalController::class)->name('portal');
+        Route::post('/support-request', \App\Http\Controllers\Api\V1\Billing\PaymentSupportRequestController::class)
+            ->middleware('throttle:auth-sensitive')
+            ->name('support-request');
         Route::get('/payment-methods', [BillingPaymentMethodsController::class, 'index'])->name('payment-methods.index');
         Route::post('/payment-methods/setup', BillingPaymentMethodSetupController::class)->name('payment-methods.setup');
         Route::post('/payment-methods/{paymentMethodId}/default', BillingPaymentMethodDefaultController::class)->name('payment-methods.default');

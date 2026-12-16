@@ -729,6 +729,18 @@
                     class="nav-link {{ request()->routeIs('admin.billing.*') ? 'active' : '' }}">
                     <i class="bi bi-credit-card-2-front"></i><span class="nav-link-text">Billing</span>
                 </a>
+                @php
+                    $openPaymentRequests = \App\Models\PaymentSupportRequest::query()
+                        ->where('status', '!=', \App\Models\PaymentSupportRequest::STATUS_RESOLVED)
+                        ->count();
+                @endphp
+                <a href="{{ route('admin.billing.support-requests.index') }}"
+                    class="nav-link {{ request()->routeIs('admin.billing.support-requests.*') ? 'active' : '' }}">
+                    <i class="bi bi-life-preserver"></i><span class="nav-link-text">Payment Requests</span>
+                    @if ($openPaymentRequests > 0)
+                        <span class="badge rounded-pill bg-danger ms-auto" style="font-size:.65rem">{{ $openPaymentRequests }}</span>
+                    @endif
+                </a>
                 <a href="{{ route('admin.map-credits.index') }}"
                     class="nav-link {{ request()->routeIs('admin.map-credits.*') ? 'active' : '' }}">
                     <i class="bi bi-geo-alt"></i><span class="nav-link-text">Map Credits</span>

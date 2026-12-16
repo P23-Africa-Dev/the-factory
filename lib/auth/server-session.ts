@@ -7,8 +7,23 @@ export type ServerSessionState = {
   hasActiveSubscription: boolean;
   hasPaidSubscription: boolean;
   billingEnforced: boolean;
+  subscriptionStatus: string | null;
   role: string | null;
 };
+
+/** Where to send a session that has lost dashboard access. */
+export function subscribeRedirectPath(session: ServerSessionState): string {
+  // Only the owner and admins see billing. Everyone else gets the neutral
+  // "workspace temporarily unavailable" screen.
+  if (session.role !== "owner" && session.role !== "admin") {
+    return "/workspace-paused";
+  }
+
+  const status = session.subscriptionStatus;
+  const neverSubscribed = !status || status === "none" || status === "pending_payment";
+
+  return neverSubscribed ? "/subscribe" : "/subscribe?reason=expired";
+}
 
 export async function getServerSessionState(
   token: string | null | undefined,
@@ -21,6 +36,7 @@ export async function getServerSessionState(
       hasActiveSubscription: false,
       hasPaidSubscription: false,
       billingEnforced: true,
+      subscriptionStatus: null,
       role: null,
     };
   }
@@ -41,6 +57,7 @@ export async function getServerSessionState(
         hasActiveSubscription: false,
         hasPaidSubscription: false,
         billingEnforced: true,
+        subscriptionStatus: null,
         role: null,
       };
     }
@@ -66,6 +83,10 @@ export async function getServerSessionState(
         : Boolean(
             billing?.billing_enforced ?? activeCompany?.billing_enforced ?? true
           ),
+      subscriptionStatus:
+        typeof (billing?.subscription_status ?? activeCompany?.subscription_status) === "string"
+          ? (billing?.subscription_status ?? activeCompany?.subscription_status)
+          : null,
       role: typeof activeCompany?.role === "string" ? activeCompany.role : null,
     };
   } catch {
@@ -75,6 +96,7 @@ export async function getServerSessionState(
       hasActiveSubscription: false,
       hasPaidSubscription: false,
       billingEnforced: true,
+      subscriptionStatus: null,
       role: null,
     };
   }
