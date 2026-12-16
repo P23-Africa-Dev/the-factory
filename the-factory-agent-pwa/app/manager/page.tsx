@@ -50,9 +50,7 @@ import {
   CreateMeetingModal,
   type Meeting,
 } from '@/manager/features/meetings';
-import { useUnreadCount } from '@/manager/features/notifications';
-import { NotificationPanel } from '@/manager/features/notifications/components/NotificationPanel';
-import { useNotificationDrawerState } from '@/manager/features/notifications';
+import { useNotificationDrawer, useUnreadCount } from '@/manager/features/notifications';
 import { assistantApi } from '@/manager/features/assistant/api';
 import { resolveAssistantGeolocationContext } from '@/manager/features/assistant/geolocation';
 import {
@@ -141,7 +139,7 @@ export default function ManagerHomeScreen() {
   const { canAccessPayroll } = useManagerPermissions();
 
   // Notification drawer
-  const { isOpen: notifOpen, openDrawer: openNotifDrawer, closeDrawer: closeNotifDrawer } = useNotificationDrawerState();
+  const { openDrawer: openNotifDrawer } = useNotificationDrawer();
   const { data: unreadCount = 0 } = useUnreadCount();
 
   // Profile dropdown
@@ -1065,7 +1063,6 @@ export default function ManagerHomeScreen() {
       </AnimatePresence>
 
       {/* ─── Modals ─── */}
-      <NotificationPanel open={notifOpen} onClose={closeNotifDrawer} />
 
       <AddLeadModal
         visible={addLeadVisible}

@@ -8,14 +8,14 @@ import {
   useCrmLabels,
   useCrmNavigation,
 } from '@/features/crm';
-import { NotificationPanel, useNotificationDrawerState, useUnreadCount } from '@/features/notifications';
+import { useNotificationDrawer, useUnreadCount } from '@/features/notifications';
 
 export default function AllLeadsPage() {
   const { goBack, goToLeadDetail } = useCrmNavigation();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const { isOpen: isNotificationOpen, openDrawer: openNotifications, closeDrawer: closeNotifications } = useNotificationDrawerState();
+  const { openDrawer: openNotifications } = useNotificationDrawer();
 
   const leadFilters = searchQuery.trim()
     ? { search: searchQuery.trim(), source: 'agent_upload' as const }
@@ -126,11 +126,6 @@ export default function AllLeadsPage() {
         </div>
       </div>
 
-      {/* Notification Drawer */}
-      <NotificationPanel
-        open={isNotificationOpen}
-        onClose={closeNotifications}
-      />
     </ScreenErrorBoundary>
   );
 }

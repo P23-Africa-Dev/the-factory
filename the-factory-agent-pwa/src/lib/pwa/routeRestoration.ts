@@ -8,6 +8,7 @@ import {
   hasPendingNotification,
   hasRecentNotificationNavigation,
 } from '@/lib/notifications/notificationTarget';
+import { hasReachedNotificationReturn } from '@/features/notifications/notificationReturnStore';
 
 function getStorageKey(mode?: AppMode, userId?: number | string): string {
   if (mode && userId) {
@@ -71,8 +72,17 @@ export function useRouteRestoration(expectedMode?: AppMode): { isRestoring: bool
   const [isRestoring, setIsRestoring] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     if (pathname !== launchPath) return false;
-    // A tapped notification owns this launch — never send the user elsewhere.
-    if (hasRecentNotificationNavigation() || hasPendingNotification()) return false;
+    // A tapped notification or notification-drawer return owns this launch — never send the user elsewhere.
+    const openingDrawer =
+      new URLSearchParams(window.location.search).get('notifications') === 'open';
+    if (
+      hasRecentNotificationNavigation() ||
+      hasPendingNotification() ||
+      openingDrawer ||
+      hasReachedNotificationReturn()
+    ) {
+      return false;
+    }
     const saved = window.localStorage.getItem(storageKey);
     return Boolean(saved && saved !== launchPath && isRestorableRoute(saved, activeMode));
   });

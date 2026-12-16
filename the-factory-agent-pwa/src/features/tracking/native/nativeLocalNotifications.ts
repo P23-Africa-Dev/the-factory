@@ -2,10 +2,10 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { resolveAgentDeepLink } from '@/lib/notifications/resolveAgentDeepLink';
 import {
   openNotificationTarget,
-  resolveNotificationTargetFromPayload,
   type NotificationClickPayload,
 } from '@/lib/notifications/notificationTarget';
-import { markNotificationOpened } from '@/lib/notifications/openNotification';
+import { openNotificationPayload } from '@/lib/notifications/openNotification';
+import { saveNotificationReturn } from '@/features/notifications/notificationReturnStore';
 import { isNativeAndroid } from './capacitorPlatform';
 
 const ALERTS_CHANNEL_ID = 'tracking_alerts';
@@ -93,10 +93,14 @@ export function attachNativeNotificationClickHandler(): void {
       if (!payload && !rawUrl) return;
 
       // Re-resolve at tap time so the route matches the current session mode.
-      const target = payload
-        ? resolveNotificationTargetFromPayload(payload)
-        : resolveAgentDeepLink(rawUrl, { allowAbsolute: false });
-      if (payload) markNotificationOpened(payload.notification_id);
+      if (payload) {
+        openNotificationPayload(payload);
+        return;
+      }
+      const target = resolveAgentDeepLink(rawUrl, { allowAbsolute: false });
+      if (typeof window !== 'undefined') {
+        saveNotificationReturn(window.location.pathname, target);
+      }
       openNotificationTarget(target);
     } catch {
       // ignore

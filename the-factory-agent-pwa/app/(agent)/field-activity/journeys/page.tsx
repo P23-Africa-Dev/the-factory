@@ -18,6 +18,7 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { useMyJourneys } from '@/features/field-activity/queries';
+import { useNotificationBackHandler } from '@/features/notifications';
 
 type PresetType = 'today' | 'this_week' | 'last_week' | 'last_30_days' | 'last_90_days';
 
@@ -70,6 +71,7 @@ function getPresetDates(preset: PresetType): { from: string; to: string } {
 }
 
 export default function JourneyHistoryPage(): React.ReactElement {
+  const handleNotificationBack = useNotificationBackHandler();
   const [preset, setPreset] = useState<PresetType>('last_30_days');
   const [page, setPage] = useState(1);
   const perPage = 10;
@@ -108,7 +110,7 @@ export default function JourneyHistoryPage(): React.ReactElement {
       <header className="px-5 mb-5">
         <div className="flex items-center gap-2 mb-2 text-[#75ADAF] hover:text-white transition-colors">
           <ArrowLeft size={16} />
-          <Link href="/" className="text-xs font-bold uppercase tracking-wider">
+          <Link href="/" onClick={handleNotificationBack} className="text-xs font-bold uppercase tracking-wider">
             Back to Dashboard
           </Link>
         </div>

@@ -35,6 +35,7 @@ import {
   useSupervisorCandidates,
 } from '@/manager/features/workforce/api';
 import { useManagerPermissions } from '@/features/auth';
+import { useNotificationBackHandler } from '@/manager/features/notifications';
 import { toast } from '@/lib/toast';
 import { showApiErrorToast } from '@/lib/api/errors';
 
@@ -42,6 +43,7 @@ type WorkforceTab = 'attendance' | 'directory';
 
 function WorkforceContent() {
   const router = useRouter();
+  const handleNotificationBack = useNotificationBackHandler();
   const searchParams = useSearchParams();
   const initialUserId = searchParams.get('userId');
 
@@ -199,7 +201,7 @@ function WorkforceContent() {
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2 text-[#75ADAF]">
           <ArrowLeft size={16} />
-          <Link href="/manager" className="text-xs font-bold uppercase tracking-wider">
+          <Link href="/manager" onClick={handleNotificationBack} className="text-xs font-bold uppercase tracking-wider">
             Dashboard
           </Link>
         </div>

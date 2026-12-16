@@ -11,7 +11,7 @@ import {
   useCrmNavigation,
 } from '@/features/crm';
 import { useAuth, useAgentIdentity } from '@/features/auth';
-import { NotificationPanel, useNotificationDrawerState, useUnreadCount } from '@/features/notifications';
+import { useNotificationDrawer, useUnreadCount } from '@/features/notifications';
 
 const PREVIEW_COUNT = 5;
 
@@ -20,7 +20,7 @@ export default function CrmDashboardPage() {
   const { avatarSrc } = useAgentIdentity();
   const { goToAllLeads, goToLeadDetail } = useCrmNavigation();
 
-  const { isOpen: isNotificationOpen, openDrawer: openNotifications, closeDrawer: closeNotifications } = useNotificationDrawerState();
+  const { openDrawer: openNotifications } = useNotificationDrawer();
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -172,12 +172,6 @@ export default function CrmDashboardPage() {
           </div>
         </div>
       </div>
-
-      {/* Notification Drawer */}
-      <NotificationPanel
-        open={isNotificationOpen}
-        onClose={closeNotifications}
-      />
 
       {/* Add Lead dialog */}
       <AddLeadModal

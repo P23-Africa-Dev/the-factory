@@ -10,6 +10,8 @@ import { FieldTripStopPrompt } from '@/features/field-trip/report/FieldTripStopP
 import { ActiveTrackingProvider } from '@/features/tracking/ActiveTrackingProvider';
 import { usePushSubscription } from '@/manager/features/notifications/hooks/usePushSubscription';
 import { useDeviceNotificationBridge } from '@/manager/features/notifications/hooks/useDeviceNotificationBridge';
+import { NotificationDrawerProvider } from '@/manager/features/notifications';
+import { NotificationPanel } from '@/manager/features/notifications/components/NotificationPanel';
 import { useTrackingWebSocket } from '@/hooks/useTrackingWebSocket';
 import { syncEngine } from '@/lib/sync/syncEngine';
 import { scheduleWarmAgentRoutes } from '@/lib/pwa/routeWarming';
@@ -106,9 +108,11 @@ function ManagerShell({ children }: { children: React.ReactNode }) {
 
   return (
     <BottomNavVisibilityProvider>
-      <div className="flex flex-col flex-1 min-h-screen bg-[#0A1D25] text-white">
-        <ManagerShellContent isRestoring={isRestoring}>{children}</ManagerShellContent>
-      </div>
+      <NotificationDrawerProvider Panel={NotificationPanel}>
+        <div className="flex flex-col flex-1 min-h-screen bg-[#0A1D25] text-white">
+          <ManagerShellContent isRestoring={isRestoring}>{children}</ManagerShellContent>
+        </div>
+      </NotificationDrawerProvider>
     </BottomNavVisibilityProvider>
   );
 }
